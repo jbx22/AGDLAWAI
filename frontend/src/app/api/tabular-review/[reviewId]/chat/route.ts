@@ -98,7 +98,7 @@ export async function POST(
 
         const isFirstExchange = messages.filter((message) => message.role === "user").length === 1;
         if (isFirstExchange && !chatTitle) {
-          const title = lastUser.content.trim().slice(0, 80);
+          const title = (lastUser.content ?? "").trim().slice(0, 80);
           if (title) {
             await db.update(tabularReviewChats).set({ title }).where(eq(tabularReviewChats.id, chatId));
             write(`data: ${JSON.stringify({ type: "chat_title", chatId, title })}\n\n`);
