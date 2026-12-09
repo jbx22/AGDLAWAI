@@ -1,3 +1,4 @@
+import { REVIEW_COMMAND } from "./delegatedReview";
 import { saudiLegalContext } from "./legal/saudiSources";
 /**
  * Chat route helpers — PostgreSQL-backed.
@@ -299,6 +300,7 @@ export async function streamAssistantChat(
 
         const { fullText, events, citations } = await runLLMStream({
           apiMessages,
+          allowDelegation: lastUser?.content?.startsWith(REVIEW_COMMAND) === true,
           docStore,
           docIndex,
           userId: authUser.userId,

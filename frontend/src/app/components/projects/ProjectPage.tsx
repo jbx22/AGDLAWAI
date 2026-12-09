@@ -1240,6 +1240,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                         <Upload className="h-3.5 w-3.5" />
                         Add Documents
                     </button>
+                    <a className="inline-flex min-h-11 items-center text-xs font-medium underline" href={"/drive/import.html?project=" + encodeURIComponent(projectId)}>استيراد من Google Drive</a>
                 </>
             )}
         </div>
