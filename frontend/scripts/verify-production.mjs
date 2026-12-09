@@ -25,6 +25,15 @@ async function check() {
         assert.equal(await res.text(),await readFile(new URL("../public/"+path,import.meta.url),"utf8"),path+" content differs");
     }
 }
+async function inspectRoute(url){
+    try {
+        const r=await fetch(url,{cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(12000)});
+        const health=r.headers.get("content-type")?.includes("application/json") ? await r.json() : {};
+        console.log(url,{http:r.status,edge:r.headers.get("server"),origin:r.headers.get("x-agd-origin"),database:health.database,revision:health.revision,migration:health.latestMigration});
+    } catch(err) { console.log(url,err.cause?.code || err.name); }
+}
+await inspectRoute("https://agd-origin.wasfai.com/api/health");
+await inspectRoute(target+"/api/health");
 for(let i=0;i<12;i++){
     try { await check(); console.log("Public release checks passed"); break; }
     catch(err) { console.log("Release check:",err.message); if(i===11) throw err; await delay(20000); }

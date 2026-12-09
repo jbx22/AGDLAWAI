@@ -64,6 +64,21 @@ export async function exerciseUI(origin,cookies,projectId) {
         await page.waitForFunction(()=>document.getElementById("status").textContent.includes("حُفظ"));
         assert.equal(tokenForwarded,false);
         assert.deepEqual(errors,[]);
+        await context.route("https://wg3.wasfai.com/**",route=>route.fulfill({contentType:"text/html",body:`
+          <script>
+            const nonce=location.hash.slice("#agd-import=".length);
+            const peer="http://127.0.0.1:3411";
+            addEventListener("message",event=>{
+              if(event.origin!==peer||event.source!==opener||event.data.nonce!==nonce||event.data.type!=="agd:pdf")return;
+              if(new TextDecoder().decode(event.data.file).startsWith("%PDF-")) opener.postMessage({type:"wg3:received",nonce},peer);
+            });
+            opener.postMessage({type:"wg3:ready",nonce},peer);
+          </script>`}));
+        await page.goto(origin+"/legal-resources");
+        await page.locator("#wg3-pdf").setInputFiles({name:"synthetic.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 test fixture")});
+        await page.getByRole("button",{name:"نقل الملف إلى وقّع"}).click();
+        await page.getByText("استلم وقّع الملف.",{exact:false}).waitFor();
+        console.log("WG3 handoff verified with an isolated recipient fixture.");
         console.log("Chromium verified Arabic layout, tracked-change guards with a simulated Word host, and confirmed Google Picker import using simulated Google services.");
     } finally {await browser.close();}
 }
