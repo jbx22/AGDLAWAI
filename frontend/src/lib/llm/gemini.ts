@@ -1,3 +1,4 @@
+import { recordProviderUsage } from "./usage";
 import { GoogleGenAI } from "@google/genai";
 import type {
     StreamChatParams,
@@ -42,6 +43,20 @@ function client(override?: string | null): GoogleGenAI {
     return new GoogleGenAI({ apiKey: apiKey(override) });
 }
 
+function trackUsage(model: string, key: string | null | undefined, usage: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    cachedContentTokenCount?: number;
+    thoughtsTokenCount?: number;
+}) {
+    recordProviderUsage("gemini", model, key, {
+        input: usage.promptTokenCount,
+        output: usage.candidatesTokenCount,
+        cached: usage.cachedContentTokenCount,
+        reasoning: usage.thoughtsTokenCount,
+    });
+}
+
 function toNativeContents(messages: StreamChatParams["messages"]): GeminiContent[] {
     return messages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
@@ -84,8 +99,10 @@ export async function streamGemini(
         const callParts: GeminiPart[] = [];
         const toolCalls: NormalizedToolCall[] = [];
         let sawThinking = false;
+        let usage: Parameters<typeof trackUsage>[2] | undefined;
 
         for await (const chunk of stream) {
+            usage = chunk.usageMetadata ?? usage;
             const parts =
                 (chunk as { candidates?: { content?: { parts?: GeminiPart[] } }[] })
                     .candidates?.[0]?.content?.parts ?? [];
@@ -115,6 +132,7 @@ export async function streamGemini(
             }
         }
 
+        if (usage) trackUsage(model, apiKeys?.gemini, usage);
         if (sawThinking) callbacks.onReasoningBlockEnd?.();
 
         fullText += textParts.join("");
@@ -166,5 +184,6 @@ export async function completeGeminiText(params: {
             ? { systemInstruction: params.systemPrompt }
             : undefined,
     });
+    if (resp.usageMetadata) trackUsage(params.model, params.apiKeys?.gemini, resp.usageMetadata);
     return resp.text ?? "";
 }

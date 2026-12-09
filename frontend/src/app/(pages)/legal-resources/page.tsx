@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useUserProfile } from "@/contexts/UserProfileContext";
+import { Wg3Handoff } from "./Wg3Handoff";
+import { searchSaudiLegalSources } from "@/lib/legal/saudiSources";
 
 const sources = [
   { title: "الأنظمة واللوائح السعودية", english: "Saudi laws and regulations", href: "https://my.gov.sa/en/rules", detail: "البوابة الوطنية — فهرس الأنظمة حسب الجهة والموضوع" },
@@ -28,6 +30,8 @@ export default function LegalResourcesPage() {
     } catch (e) { setTrialMessage(e instanceof Error ? e.message : "تعذر التحقق."); }
     finally { setTrialBusy(false); }
   }
+  const [legalQuery, setLegalQuery] = useState("");
+  const laws = searchSaudiLegalSources(legalQuery);
   const [date, setDate] = useState("");
   const [lead, setLead] = useState(7);
   const [saved, setSaved] = useState(false);
@@ -59,7 +63,20 @@ export default function LegalResourcesPage() {
       </section>}
       {trialMessage && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{trialMessage}</p>}
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">المصادر الرسمية السعودية</h2>
-        <p className="mt-2 text-sm text-gray-600">تحقق من النص النظامي وتاريخ نفاذه قبل الاعتماد عليه. هذه روابط رسمية وليست قاعدة نصوص قانونية متكاملة.</p>
+        <p className="mt-2 text-sm text-gray-600">ابحث في الفهرس عن النظام أو الموضوع، ثم راجع النص الرسمي وآخر تعديلاته.</p>
+        <label htmlFor="law-search" className="mt-4 block text-sm font-medium">البحث في فهرس الأنظمة</label>
+        <input id="law-search" type="search" value={legalQuery} onChange={event => setLegalQuery(event.target.value)}
+          placeholder="مثال: التوقيع الإلكتروني" className="mt-2 min-h-12 w-full rounded-lg border p-3" />
+        {laws.length === 0 && <p role="status" className="mt-3 text-sm text-gray-600">لا توجد نتائج في الفهرس الحالي.</p>}
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {laws.map(law => (
+            <li key={law.href} className="rounded-lg border p-4">
+              <a href={law.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{law.name}</a>
+              <p className="mt-1 text-sm text-gray-600">المواد المفهرسة {law.references.map(reference => reference.article).join("، ")}</p>
+              <p className="mt-1 text-sm text-gray-600">آخر مراجعة للمصدر <bdi>{law.verifiedOn}</bdi></p>
+            </li>
+          ))}
+        </ul>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-[#a38b4b]"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
       </section>
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تذكير بموعد عقد</h2>
@@ -72,7 +89,7 @@ export default function LegalResourcesPage() {
         {saved && <p role="status" className="mt-3 text-sm text-green-700">تم إنشاء ملف التقويم. يجب استيراده والتحقق من التنبيه في تطبيق التقويم.</p>}
       </section>
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
-      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">التوقيع الإلكتروني</h2><p className="mt-2 text-sm text-gray-600">بعد اعتماد النسخة النهائية، انتقل إلى وقّع وارفعها بنفسك.</p><a href="https://wg3.wasfai.com" rel="noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg bg-[#1a1a2e] px-4 text-white">الانتقال إلى وقّع WG3</a></section>
+      <Wg3Handoff />
     </div>
   </div>
 }

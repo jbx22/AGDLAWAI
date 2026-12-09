@@ -1,3 +1,4 @@
+import { saudiLegalContext } from "./legal/saudiSources";
 /**
  * Chat route helpers — Supabase-backed.
  *
@@ -294,7 +295,7 @@ export async function streamAssistantChat(
           supabase,
           docIndex
         );
-        const apiMessages = buildMessages(enrichedMessages, docAvailability);
+        const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
 
         const { fullText, events } = await runLLMStream({
           apiMessages,

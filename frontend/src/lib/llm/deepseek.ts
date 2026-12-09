@@ -1,3 +1,4 @@
+import { recordProviderUsage } from "./usage";
 import type {
     LlmMessage,
     NormalizedToolCall,
@@ -33,7 +34,24 @@ type ToolCallDelta = {
     };
 };
 
+type DeepSeekUsage = {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_cache_hit_tokens?: number;
+    completion_tokens_details?: { reasoning_tokens?: number };
+};
+
+function trackUsage(model: string, key: string | null | undefined, usage: DeepSeekUsage) {
+    recordProviderUsage("deepseek", model, key, {
+        input: usage.prompt_tokens,
+        output: usage.completion_tokens,
+        cached: usage.prompt_cache_hit_tokens,
+        reasoning: usage.completion_tokens_details?.reasoning_tokens,
+    });
+}
+
 type ChatStreamEvent = {
+    usage?: DeepSeekUsage | null;
     choices?: {
         delta?: {
             content?: string | null;
@@ -44,6 +62,7 @@ type ChatStreamEvent = {
 };
 
 type ChatCompletionResponse = {
+    usage?: DeepSeekUsage;
     choices?: {
         message?: {
             content?: string | null;
@@ -229,6 +248,7 @@ export async function streamDeepSeek(
             buffer = extracted.rest;
 
             for (const event of extracted.events as ChatStreamEvent[]) {
+                if (event.usage) trackUsage(model, apiKeys?.deepseek, event.usage);
                 const delta = event.choices?.[0]?.delta;
                 if (!delta) continue;
 
@@ -297,6 +317,7 @@ export async function completeDeepSeekText(params: {
         apiKey: apiKey(params.apiKeys?.deepseek),
     });
     const json = (await response.json()) as ChatCompletionResponse;
+    if (json.usage) trackUsage(params.model, params.apiKeys?.deepseek, json.usage);
     return json.choices?.[0]?.message?.content ?? "";
 }
 
