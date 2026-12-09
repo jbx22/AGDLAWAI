@@ -30,6 +30,7 @@ const NAV_ITEMS = [
     { href: "/projects", label: "Projects", icon: FolderOpen },
     { href: "/tabular-reviews", label: "Tabular Review", icon: Table2 },
     { href: "/workflows", label: "Workflows", icon: Library },
+    { href: "/word-integration", label: "إضافة Microsoft Word", icon: Library },
     { href: "/review-jobs", label: "المراجعة المتقدمة", icon: ShieldCheck },
     { href: "/playbooks", label: "أدلة مراجعة العقود", icon: Library },
     { href: "/legal-resources", label: "المصادر والمواعيد", icon: CalendarClock },

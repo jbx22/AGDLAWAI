@@ -8,7 +8,7 @@ export async function GET() {
   if (privatePostgres) {
     try {
       const rows = await db.execute(sql`select count(*)::int as count from agd_schema_migrations`);
-      migrationCount = Number(rows[0]?.count ?? 0);
+      migrationCount = Number((rows as unknown as {count:number}[])[0]?.count ?? 0);
     } catch {
       return NextResponse.json({ ok: false, name: "AGD LAW AI", database: "unavailable" }, { status: 503 });
     }

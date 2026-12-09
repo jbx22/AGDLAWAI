@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {randomUUID,timingSafeEqual,createHash} from "node:crypto";
 import {db} from "@/db";
 import {contractReviewJobs as jobs,userProfiles} from "@/db/schema";
-import {and,eq,sql,lt,asc} from "drizzle-orm";
+import {and,eq,lt,asc} from "drizzle-orm";
 import {reserveChatCredit} from "@/lib/billing/consumeCredit";
 import {getPersonalApiKeys} from "@/lib/userApiKeys";
 import {completeText,DEFAULT_MAIN_MODEL} from "@/lib/llm";
