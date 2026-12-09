@@ -85,7 +85,7 @@ el("apply").onclick = async () => {
             const range = doc.getSelection();
             range.load("text"); doc.load("changeTrackingMode"); await context.sync();
             if (sequence !== generation || range.text !== source) throw Error("تغيّر التحديد. اقرأ البند مرة أخرى.");
-            if (doc.changeTrackingMode === Word.ChangeTrackingMode.off) throw Error("فعّل تعقّب التغييرات في Word قبل التطبيق.");
+            if (![Word.ChangeTrackingMode.trackAll, Word.ChangeTrackingMode.trackMineOnly].includes(doc.changeTrackingMode)) throw Error("فعّل تعقّب التغييرات في Word قبل التطبيق.");
             range.insertText(replacement, Word.InsertLocation.replace); await context.sync();
         });
         original = ""; invalidate(); el("status").textContent = "أُدرج التعديل. يمكنك قبوله أو رفضه داخل Word.";

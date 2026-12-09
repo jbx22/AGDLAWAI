@@ -18,6 +18,11 @@ const localModel = createServer(async(req,res) => {
     assert.equal(req.url,"/v1/chat/completions");
     assert.equal(data.model,"ci-model");
     providerCalls++;
+    if (data.stream) {
+        res.writeHead(200,{"content-type":"text/event-stream"});
+        res.end('data: '+JSON.stringify({choices:[{delta:{content:"Synthetic streaming answer."}}]})+'\n\ndata: [DONE]\n\n');
+        return;
+    }
     res.writeHead(200,{"content-type":"application/json"});
     res.end(JSON.stringify({choices:[{message:{content:"Synthetic proposed clause."}}]}));
 });
@@ -80,9 +85,18 @@ try {
     assert.equal((await owner.request("/api/review-jobs",json("PATCH",{id,action:"cancel"}))).status,200);
     const [chat]=await sql`insert into chats(user_id,title) values(${owner.user.id},'Fixture chat') returning id`;
     await sql`insert into chat_messages(chat_id,role,content) values(${chat.id},'user','"Fixture"'::jsonb)`;
+    const prompt={model:"ollama-local",chat_id:chat.id,request_id:randomUUID(),messages:[{role:"user",content:"Summarize the synthetic clause."}]};
+    const stream=await owner.request("/api/chat",json("POST",prompt));
+    assert.equal(stream.status,200);
+    const output=await stream.text();
+    assert.match(output,/Synthetic streaming answer/);
+    assert.match(output,/\[DONE\]/);
+    assert.equal((await owner.request("/api/chat",json("POST",prompt))).status,409);
+    const [saved]=await sql`select generation_state from chat_messages where request_id=${prompt.request_id}`;
+    assert.equal(saved.generation_state,"completed");
     const path="/api/chat/"+chat.id;
     assert.equal((await other.request(path,{method:"DELETE"})).status,404);
-    assert.equal((await (await owner.request(path)).json()).messages.length,1);
+    assert.equal((await (await owner.request(path)).json()).messages.length,3);
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, disabled Drive, durable job controls and chat deletion.");

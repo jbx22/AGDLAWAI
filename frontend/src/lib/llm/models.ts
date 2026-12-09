@@ -32,6 +32,7 @@ export const DEFAULT_TITLE_MODEL = "deepseek-v4-flash";
 export const DEFAULT_TABULAR_MODEL = "deepseek-v4-flash";
 
 const ALL_MODELS = new Set<string>([
+    "openrouter/auto", "ollama-local",
     ...CLAUDE_MAIN_MODELS,
     ...CLAUDE_MID_MODELS,
     ...CLAUDE_LOW_MODELS,
@@ -51,6 +52,8 @@ const ALL_MODELS = new Set<string>([
 // ---------------------------------------------------------------------------
 
 export function providerForModel(model: string): Provider {
+    if (model === "openrouter/auto") return "openrouter";
+    if (model === "ollama-local") return "ollama";
     if (model.startsWith("claude")) return "claude";
     if (model.startsWith("gemini")) return "gemini";
     if (model.startsWith("gpt-")) return "openai";

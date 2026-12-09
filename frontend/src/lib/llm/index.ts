@@ -13,7 +13,7 @@ export async function streamChatWithTools(
 ): Promise<StreamChatResult> {
     const provider = providerForModel(params.model);
     if (provider === "claude") return streamClaude(params);
-    if (provider === "deepseek") return streamDeepSeek(params);
+    if ((provider === "deepseek" || provider === "openrouter" || provider === "ollama")) return streamDeepSeek(params);
     if (provider === "openai") return streamOpenAI(params);
     return streamGemini(params);
 }
@@ -27,7 +27,7 @@ export async function completeText(params: {
 }): Promise<string> {
     const provider = providerForModel(params.model);
     if (provider === "claude") return completeClaudeText(params);
-    if (provider === "deepseek") return completeDeepSeekText(params);
+    if ((provider === "deepseek" || provider === "openrouter" || provider === "ollama")) return completeDeepSeekText(params);
     if (provider === "openai") return completeOpenAIText(params);
     return completeGeminiText(params);
 }

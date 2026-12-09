@@ -50,6 +50,8 @@ jobs:
         env:
           AGD_TEST_DATABASE_URL: postgresql://agd_test:test-only-password@127.0.0.1:5432/agd_test?sslmode=disable
         run: node scripts/test-postgres-migrations.mjs
+      - name: Validate the Cloudflare origin worker bundle
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.origin.jsonc
       - run: npm run build
       - name: Exercise authenticated customer routes on a disposable deployment
         env:

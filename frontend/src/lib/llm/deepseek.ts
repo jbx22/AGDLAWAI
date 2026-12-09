@@ -1,3 +1,6 @@
+import { ollamaEndpoint } from "../clauseReview";
+import { providerForModel } from "./models";
+import type { UserApiKeys } from "./types";
 import { recordProviderUsage } from "./usage";
 import type {
     LlmMessage,
@@ -42,7 +45,7 @@ type DeepSeekUsage = {
 };
 
 function trackUsage(model: string, key: string | null | undefined, usage: DeepSeekUsage) {
-    recordProviderUsage("deepseek", model, key, {
+    recordProviderUsage(providerForModel(model), model, key, {
         input: usage.prompt_tokens,
         output: usage.completion_tokens,
         cached: usage.prompt_cache_hit_tokens,
@@ -71,14 +74,20 @@ type ChatCompletionResponse = {
     }[];
 };
 
-function apiKey(override?: string | null): string {
-    const key = override?.trim() || process.env.DEEPSEEK_API_KEY?.trim() || "";
-    if (!key) {
-        throw new Error(
-            "DeepSeek API key is not configured. Set DEEPSEEK_API_KEY or add a user DeepSeek key.",
-        );
+function connection(model: string, keys?: UserApiKeys) {
+    if (model === "openrouter/auto") {
+        if (!keys?.openrouter?.trim()) throw Error("Personal OpenRouter key required");
+        return {url:"https://openrouter.ai/api/v1/chat/completions",key:keys.openrouter,model};
     }
-    return key;
+    if (model === "ollama-local") {
+        const url = ollamaEndpoint(process.env.AGD_OLLAMA_URL);
+        const localModel = process.env.AGD_OLLAMA_MODEL?.trim();
+        if (!url || !localModel) throw Error("Local model unavailable");
+        return {url,key:"",model:localModel};
+    }
+    const key = keys?.deepseek?.trim() || process.env.DEEPSEEK_API_KEY?.trim();
+    if (!key) throw Error("DeepSeek key required");
+    return {url:DEEPSEEK_CHAT_URL,key,model};
 }
 
 function toMessages(systemPrompt: string, messages: LlmMessage[]): ChatCompletionMessage[] {
@@ -172,29 +181,29 @@ async function createChatCompletion(params: {
     stream?: boolean;
     maxTokens?: number;
     enableThinking?: boolean;
-    apiKey: string;
+    connection: ReturnType<typeof connection>;
 }): Promise<Response> {
-    const response = await fetch(DEEPSEEK_CHAT_URL, {
+    const response = await fetch(params.connection.url, {
+        redirect: "error", signal: AbortSignal.timeout(120000),
         method: "POST",
         headers: {
-            Authorization: `Bearer ${params.apiKey}`,
+            ...(params.connection.key ? {Authorization:"Bearer " + params.connection.key} : {}),
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
-            model: params.model,
+            model: params.connection.model,
             messages: params.messages,
             tools: params.tools?.length ? params.tools : undefined,
             stream: params.stream,
             max_tokens: params.maxTokens ?? MAX_OUTPUT_TOKENS,
-            thinking: params.enableThinking ? { type: "enabled" } : undefined,
-            reasoning_effort: params.enableThinking ? "medium" : undefined,
+            thinking: params.connection.url === DEEPSEEK_CHAT_URL && params.enableThinking ? { type: "enabled" } : undefined,
+            reasoning_effort: params.connection.url === DEEPSEEK_CHAT_URL && params.enableThinking ? "medium" : undefined,
         }),
     });
 
     if (!response.ok) {
-        const text = await response.text().catch(() => "");
         const err = new Error(
-            `DeepSeek request failed (${response.status}): ${text || response.statusText}`,
+            `Model request failed (${response.status})`,
         );
         (err as { status?: number }).status = response.status;
         throw err;
@@ -216,7 +225,7 @@ export async function streamDeepSeek(
         enableThinking,
     } = params;
     const maxIter = params.maxIterations ?? 10;
-    const key = apiKey(apiKeys?.deepseek);
+    const upstream = connection(model,apiKeys);
     const messages = toMessages(systemPrompt, params.messages);
     let fullText = "";
     const hasTools = tools.length > 0;
@@ -228,7 +237,7 @@ export async function streamDeepSeek(
             tools,
             stream: true,
             enableThinking: !!enableThinking,
-            apiKey: key,
+            connection: upstream,
         });
         if (!response.body) throw new Error("DeepSeek response had no body");
 
@@ -248,7 +257,7 @@ export async function streamDeepSeek(
             buffer = extracted.rest;
 
             for (const event of extracted.events as ChatStreamEvent[]) {
-                if (event.usage) trackUsage(model, apiKeys?.deepseek, event.usage);
+                if (event.usage) trackUsage(model, upstream.key, event.usage);
                 const delta = event.choices?.[0]?.delta;
                 if (!delta) continue;
 
@@ -306,7 +315,7 @@ export async function completeDeepSeekText(params: {
     systemPrompt?: string;
     user: string;
     maxTokens?: number;
-    apiKeys?: { deepseek?: string | null };
+    apiKeys?: UserApiKeys;
 }): Promise<string> {
     const response = await createChatCompletion({
         model: params.model,
@@ -314,10 +323,10 @@ export async function completeDeepSeekText(params: {
             { role: "user", content: params.user },
         ]),
         maxTokens: params.maxTokens ?? 512,
-        apiKey: apiKey(params.apiKeys?.deepseek),
+        connection: connection(params.model,params.apiKeys),
     });
     const json = (await response.json()) as ChatCompletionResponse;
-    if (json.usage) trackUsage(params.model, params.apiKeys?.deepseek, json.usage);
+    if (json.usage) trackUsage(params.model, connection(params.model,params.apiKeys).key, json.usage);
     return json.choices?.[0]?.message?.content ?? "";
 }
 

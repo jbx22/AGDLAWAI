@@ -1,3 +1,4 @@
+import { ollamaEndpoint } from "@/lib/clauseReview";
 import { db } from "@/db";
 import { userProfiles } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
@@ -8,6 +9,11 @@ type CreditTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function reserveChatCredit(userId: string, model: string, keys: UserApiKeys, tx?: CreditTransaction) {
     const provider = providerForModel(model);
+    if (provider === "ollama") {
+        if (!ollamaEndpoint(process.env.AGD_OLLAMA_URL) || !process.env.AGD_OLLAMA_MODEL?.trim())
+            return {ok:false as const,status:503,detail:"Local model is unavailable."};
+        return reserveModelAllowance(userId,false,tx);
+    }
     const ownKey = Boolean(keys[provider]?.trim());
     if (!ownKey && (provider !== "deepseek" || !process.env.DEEPSEEK_API_KEY?.trim())) {
         return { ok: false as const, status: 402, detail: "Configure your own provider key or select the included DeepSeek model." };

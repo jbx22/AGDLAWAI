@@ -130,10 +130,10 @@ export async function updateUserProfile(payload: {
     });
 }
 
-export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek";
+export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek" | "openrouter";
 export type ApiKeySource = "user" | "env" | null;
 export type ApiKeyState = Record<
-    ApiKeyProvider,
+    ApiKeyProvider | "ollama",
     {
         configured: boolean;
         source: ApiKeySource;
@@ -141,6 +141,7 @@ export type ApiKeyState = Record<
 >;
 
 export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
+    ollama?: boolean;
     sources?: Partial<Record<ApiKeyProvider, ApiKeySource>>;
 };
 
