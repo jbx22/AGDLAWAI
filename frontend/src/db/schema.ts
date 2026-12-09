@@ -40,6 +40,7 @@ export const userProfiles = pgTable(
     display_name: text("display_name"),
     organisation: text("organisation"),
     tier: text("tier").notNull().default("Free"),
+    monthly_ai_limit: integer("monthly_ai_limit"),
     role: text("role").notNull().default("user"),
     account_status: text("account_status").notNull().default("active"),
     suspension_reason: text("suspension_reason"),

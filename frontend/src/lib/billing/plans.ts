@@ -33,9 +33,9 @@ export const BILLING_PLANS: Record<BillingPlanId, BillingPlan> = {
         id: "founder_pro",
         tier: "Founder Pro",
         amountHalalas: 37000,
-        descriptionAr: "AGD LAW AI باقة المؤسس الاحترافية - شهري",
-        descriptionEn: "AGD LAW AI Founder Pro subscription - monthly",
-        monthlyAiRequests: 999999,
+        descriptionAr: "AGD LAW AI باقة المؤسس الاحترافية - 500 طلب شهرياً",
+        descriptionEn: "AGD LAW AI Founder Pro - 500 requests/month",
+        monthlyAiRequests: 500,
         allowedModels: ["DeepSeek V4 Flash"],
     },
     enterprise: {
@@ -100,8 +100,9 @@ export function normalizePlanId(planId: string | null | undefined): BillingPlanI
     return "explorer";
 }
 
-export function getTierPolicy(tier: string | null | undefined): TierPolicy {
-    return TIER_POLICIES[normalizeTier(tier)];
+export function getTierPolicy(tier: string | null | undefined, monthlyLimit?: number | null): TierPolicy {
+    const policy = TIER_POLICIES[normalizeTier(tier)];
+    return policy.tier === "Founder Pro" && monthlyLimit === 500 ? { ...policy, monthlyAiRequests: 500 } : policy;
 }
 
 export function getBillingPlan(id: string | null | undefined): BillingPlan | null {

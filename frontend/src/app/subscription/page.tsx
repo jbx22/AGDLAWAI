@@ -48,7 +48,7 @@ const content = {
           "تلخيص عقود عربي ↔ إنجليزي",
           "مراجعة أساسية لعقود NDA",
           "رفع PDF و DOCX",
-          "تصدير بعلامة مائية",
+          "تصدير المستندات المتاح حسب الأداة",
         ],
       },
       {
@@ -60,11 +60,11 @@ const content = {
         features: [
           "100 طلب ذكاء اصطناعي شهرياً",
           "إنشاء العقود بالذكاء الاصطناعي",
-          "كشف المخاطر القانونية",
+          "تحديد المخاطر المحتملة",
           "دعم العقود العربية والإنجليزية",
           "دعم العقود الأمريكية والأوروبية والخليجية",
           "اقتراحات إعادة الصياغة",
-          "تصدير احترافي للعقود",
+          "تصدير المسودات المتاح حسب الأداة",
           "دعم فني عبر البريد الإلكتروني",
         ],
       },
@@ -75,8 +75,8 @@ const content = {
         price: "370 ر.س",
         cadence: "شهرياً",
         features: [
-          "تحليل غير محدود للعقود",
-          "ذكاء قانوني متقدم",
+          "500 طلب ذكاء اصطناعي شهرياً للاشتراكات الجديدة",
+          "تحليل متقدم للمستندات",
           "شرح بند ببند للعقود",
           "اقتراحات تفاوض ذكية",
           "مقارنة بين عدة عقود",
@@ -128,7 +128,7 @@ const content = {
           "Arabic ↔ English contract summaries",
           "Basic NDA review",
           "Upload PDF/DOCX",
-          "Watermarked exports",
+          "Document exports where supported",
         ],
       },
       {
@@ -140,11 +140,11 @@ const content = {
         features: [
           "100 AI requests/month",
           "AI contract drafting",
-          "Risk detection",
+          "Potential risk screening",
           "Arabic + English contracts",
           "US/EU/GCC contract support",
           "AI rewrite suggestions",
-          "Export clean documents",
+          "Draft exports where supported",
           "Email support",
         ],
       },
@@ -155,8 +155,8 @@ const content = {
         price: "SAR 370",
         cadence: "/month",
         features: [
-          "Unlimited analyses",
-          "Advanced legal intelligence",
+          "500 AI requests/month for new subscriptions",
+          "Advanced document analysis",
           "Clause-by-clause explanations",
           "AI negotiation suggestions",
           "Multi-document comparison",
@@ -278,6 +278,7 @@ export default function SubscriptionPage() {
         </p>
       </div>
 
+      <p className="rounded-lg border bg-white p-4 text-sm leading-7">{locale === "ar" ? "الاشتراكات تغطي أدوات تقنية ومعلومات ومسودات آلية، وليست أتعاب محاماة. الطلبات الممولة من المنصة محدودة وفق الباقة. لا تتغير حقوق الفترة المدفوعة الحالية." : "Plans cover software and AI-generated information and drafts, not legal fees. Platform-funded requests are limited by plan. Existing paid-term entitlements remain unchanged."}</p>
       {billing?.currentPeriodEnd && <div className="rounded-lg border bg-white p-4 text-sm">
         <p>{locale === "ar" ? "تاريخ انتهاء الفترة المدفوعة: " : "Paid term ends: "}{new Date(billing.currentPeriodEnd).toLocaleDateString(locale === "ar" ? "ar-SA" : "en-GB", {calendar:"gregory", timeZone:"Asia/Riyadh"})}</p>
         <p className="mt-2">{billing.status === "expired" ? (locale === "ar" ? "انتهت الفترة المدفوعة." : "Your paid term has expired.") : (locale === "ar" ? "الفترة المدفوعة سارية." : "Your paid term is active.")} {locale === "ar" ? "التجديد يدوي؛ لا يتم خصم مبالغ تلقائياً." : "Renewal is manual; no automatic charges."}</p>

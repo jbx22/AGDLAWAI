@@ -6,6 +6,7 @@ import { useUserProfile } from "@/contexts/UserProfileContext";
 import { BizLawIcon } from "@/components/chat/mike-icon";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { SelectAssistantProjectModal } from "./SelectAssistantProjectModal";
+import { ContractRiskMatrix } from "./ContractRiskMatrix";
 import { LEGAL_QUICK_ACTIONS } from "@/lib/legalQuickActions";
 import type { MikeMessage } from "../shared/types";
 
@@ -18,30 +19,41 @@ export function InitialView({ onSubmit }: InitialViewProps) {
     const { profile } = useUserProfile();
     const [projectModalOpen, setProjectModalOpen] = useState(false);
     const input = useRef<ChatInputHandle>(null);
+    const [english,setEnglish] = useState(false);
+    const [selected,setSelected] = useState<string|null>(null);
+    const [party,setParty] = useState("");
+    const [jurisdiction,setJurisdiction] = useState("");
+    function choose(id: string) {
+        const action = LEGAL_QUICK_ACTIONS.find(item=>item.id===id);
+        if (!action) return;
+        setSelected(id);
+        input.current?.setPrompt((english?"Respond in English.":"أجب بالعربية.")+"\nParty perspective: "+(party.trim()||"not specified; ask if relevant") +"\nGoverning law: "+(jurisdiction.trim()||"not specified; ask if relevant")+"\n"+action.prompt);
+    }
     const username = profile?.displayName?.trim() || user?.email?.split("@")[0] || "";
     return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-3 sm:px-6">
             <div className="mx-auto my-auto w-full max-w-4xl py-6">
                 <header className="mb-5 flex items-center justify-center gap-3" dir="rtl">
                     <BizLawIcon size={35} />
-                    <h1 className="min-w-0 break-words text-xl font-semibold sm:text-3xl">مرحباً {username}</h1>
+                    <div><h1 className="text-xl font-semibold sm:text-3xl">AGD LAW AI</h1><p className="text-xs text-slate-600">{english?"Your contract and business assistant":"مساعدك الذكي للعقود والأعمال"}</p></div>
                 </header>
-                <p className="mb-3 text-center text-sm text-gray-500">اختر أداة قانونية أو اكتب طلبك مباشرة</p>
+                <div dir={english?"ltr":"rtl"} className="mb-4"><div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{english?"How can we help today?":"كيف يمكننا مساعدتك اليوم؟"}</h2><button type="button" onClick={()=>setEnglish(v=>!v)} className="min-h-11 rounded-lg border px-3 text-sm">{english?"العربية":"English"}</button></div><p className="mt-1 text-xs text-slate-600">{username}</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="text-sm">{english?"Your party / role":"صفتك أو طرفك في العقد"}<input value={party} maxLength={150} onChange={e=>setParty(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3" /></label><label className="text-sm">{english?"Governing law / jurisdiction":"النظام الحاكم / الاختصاص"}<input value={jurisdiction} maxLength={150} onChange={e=>setJurisdiction(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3"/></label></div></div>
                 <section aria-label="Legal tools" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {LEGAL_QUICK_ACTIONS.map((action) => (
                         <button key={action.id} type="button"
-                            onClick={() => input.current?.setPrompt("أجب بالعربية ما لم أطلب غير ذلك.\n" + action.prompt)}
-                            className="min-h-16 rounded-xl border border-gray-200 bg-white p-3 text-start text-gray-900 shadow-sm transition hover:border-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">
-                            <span dir="rtl" className="block text-sm font-semibold">{action.ar}</span>
-                            <span className="block text-xs text-gray-500">{action.en}</span>
+                            onClick={() => choose(action.id)} aria-pressed={selected===action.id}
+                            className={`min-h-20 rounded-xl border p-3 text-start text-gray-900 shadow-sm transition focus-visible:ring-2 focus-visible:ring-slate-700 ${selected===action.id?"border-amber-600 bg-amber-50":"border-gray-200 bg-[#f7f5f1] hover:border-amber-500"}`}>
+                            <span dir={english?"ltr":"rtl"} className="block text-sm font-semibold">{english?action.en:action.ar}</span>
+                            <span className="block text-xs text-gray-500">{english?action.ar:action.en}</span>
                         </button>
                     ))}
                 </section>
-                <ChatInput ref={input} onSubmit={onSubmit} onCancel={() => {}}
+                <ContractRiskMatrix english={english} />
+                <ChatInput placeholder={english?"How can I help with your contract?":"كيف يمكنني مساعدتك في عقدك؟"} ref={input} onSubmit={onSubmit} onCancel={() => {}}
                     isLoading={false} onProjectsClick={() => setProjectModalOpen(true)} />
                 <p className="mt-3 text-center text-xs leading-6 text-gray-500" dir="rtl">
-                    قد يخطئ الذكاء الاصطناعي. راجع النتائج والمراجع مع مختص قانوني.
-                    لا ترفع مستندات سرية أو بيانات حساسة في النسخة التجريبية.
+                    {english?"AI-generated information and drafts are not professional legal advice. Verify material issues with licensed counsel.":"المخرجات معلومات ومسودات آلية وليست استشارة قانونية. راجع النتائج مع محامٍ مرخص."}
+                    {english?" Do not upload confidential or sensitive documents during the pilot.":" لا ترفع مستندات سرية أو بيانات حساسة في النسخة التجريبية."}
                 </p>
             </div>
             <SelectAssistantProjectModal open={projectModalOpen} onClose={() => setProjectModalOpen(false)} />

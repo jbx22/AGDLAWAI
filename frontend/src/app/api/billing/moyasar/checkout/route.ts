@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
                 plan_id: plan.id,
                 tier: plan.tier,
                 user_id: auth.userId,
-                source: "jbl-biz-law",
+                source: "agd-law-ai",
+                ...(plan.id === "founder_pro" ? { monthly_ai_limit: "500" } : {}),
             },
         }),
     });

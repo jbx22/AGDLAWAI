@@ -13,6 +13,7 @@ type MoyasarCallback = {
         plan_id?: string;
         user_id?: string;
         tier?: string;
+        monthly_ai_limit?: string;
     };
 };
 
@@ -66,7 +67,7 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         const periodEnd = new Date();
         periodEnd.setMonth(periodEnd.getMonth() + 1);
         const updated = await tx.update(userProfiles)
-            .set({ tier: plan.tier, updated_at: new Date() })
+            .set({ tier: plan.tier, monthly_ai_limit: plan.id === "founder_pro" && String(payload.metadata?.monthly_ai_limit) === "500" ? 500 : null, updated_at: new Date() })
             .where(eq(userProfiles.user_id, userId))
             .returning({ user_id: userProfiles.user_id });
         if (updated.length !== 1) throw new Error("Payment account profile not found");
@@ -81,7 +82,7 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
             amount_cents: plan.amountHalalas,
             currency: "SAR",
             current_period_end: periodEnd,
-            metadata: { id: payload.id, status: payload.status, plan_id: plan.id },
+            metadata: { id: payload.id, status: payload.status, plan_id: plan.id, monthly_ai_limit: plan.id === "founder_pro" && String(payload.metadata?.monthly_ai_limit) === "500" ? 500 : null },
         });
         return true;
     });
