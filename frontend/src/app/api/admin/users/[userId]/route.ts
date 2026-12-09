@@ -84,6 +84,7 @@ export async function PATCH(
         );
       }
       update.tier = tier;
+      if (tier !== targetProfile?.tier) update.monthly_ai_limit = tier === "Founder Pro" ? 500 : null;
     }
     if ("messageCreditsUsed" in body) {
       const credits = Number(body.messageCreditsUsed);

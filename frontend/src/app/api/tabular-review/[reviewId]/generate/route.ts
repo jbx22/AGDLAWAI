@@ -11,6 +11,8 @@ import {
   setCellByKey,
 } from "../../_helpers";
 import { getUserModelSettings } from "@/lib/userSettings";
+import { getPersonalApiKeys } from "@/lib/userApiKeys";
+import { reserveChatCredit } from "@/lib/billing/consumeCredit";
 
 export async function POST(
   _req: Request,
@@ -26,7 +28,8 @@ export async function POST(
       return NextResponse.json({ detail: "No columns configured" }, { status: 400 });
     }
 
-    const { tabular_model, api_keys } = await getUserModelSettings(access.userId);
+    const { tabular_model } = await getUserModelSettings(access.userId);
+    const api_keys = await getPersonalApiKeys(access.userId);
     const missingKey = missingModelApiKey(tabular_model, api_keys);
     if (missingKey) return NextResponse.json({ code: "missing_api_key", ...missingKey }, { status: 422 });
 
@@ -43,6 +46,12 @@ export async function POST(
           const text = await extractDocumentText(doc.id, doc.file_type);
           for (const column of columns) {
             if (done.has(`${doc.id}:${column.index}`)) continue;
+            const reservation = await reserveChatCredit(access.userId, tabular_model, api_keys);
+            if (!reservation.ok) {
+              write(`data: ${JSON.stringify({type:"error",message:reservation.detail})}\n\n`);
+              write("data: [DONE]\n\n");
+              return;
+            }
             write(`data: ${JSON.stringify({ type: "cell_update", document_id: doc.id, column_index: column.index, content: null, status: "generating" })}\n\n`);
             await setCellByKey(reviewId, doc.id, column.index, { status: "generating", content: null });
             const result = await queryTabularCell(tabular_model, doc.filename, text, column, api_keys);

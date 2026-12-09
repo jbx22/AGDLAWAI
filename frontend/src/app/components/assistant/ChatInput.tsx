@@ -155,7 +155,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === "Enter" && !e.shiftKey) {
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             handleSubmit();
         }
@@ -226,6 +226,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
                             ref={textareaRef}
                             rows={1}
                             placeholder={placeholder ?? "كيف يمكنني مساعدتك في عقدك؟"}
+                            dir="auto"
+                            aria-label={placeholder ?? "كيف يمكنني مساعدتك في عقدك؟"}
                             value={value}
                             onChange={handleChange}
                             onKeyDown={handleKeyDown}

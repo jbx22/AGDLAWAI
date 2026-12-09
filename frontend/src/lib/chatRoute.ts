@@ -19,9 +19,8 @@ import {
   type ChatMessage,
 } from "@/lib/chatTools";
 import { createServerQueries } from "@/lib/postgresQueries";
-import { getUserModelSettings } from "@/lib/userSettings";
 import { getPersonalApiKeys } from "@/lib/userApiKeys";
-import { completeText, DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
+import { DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
 import { reserveChatCredit } from "@/lib/billing/consumeCredit";
 
 type AccessibleChat = {
@@ -362,17 +361,7 @@ export async function generateChatTitle(chatId: string, message: string) {
       );
 
     const serverQueries = createServerQueries();
-    const { title_model, api_keys } = await getUserModelSettings(
-      authUser.userId,
-      serverQueries
-    );
-    const titleText = await completeText({
-      model: title_model,
-      user: `Generate a concise title of 3 to 6 words for this legal assistant chat. Return only the title.\n\nMessage: ${message.slice(0, 500)}`,
-      maxTokens: 64,
-      apiKeys: api_keys,
-    });
-    const title = titleText.trim() || message.slice(0, 60);
+    const title = message.trim().slice(0, 80) || "AGD LAW AI";
 
     await serverQueries
       .from("chats")
