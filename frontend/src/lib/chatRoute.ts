@@ -18,7 +18,8 @@ import {
   type ChatMessage,
 } from "@/lib/chatTools";
 import { createServerSupabase } from "@/lib/supabase";
-import { getUserApiKeys, getUserModelSettings } from "@/lib/userSettings";
+import { getUserModelSettings } from "@/lib/userSettings";
+import { getPersonalApiKeys } from "@/lib/userApiKeys";
 import { completeText, DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
 import { reserveChatCredit } from "@/lib/billing/consumeCredit";
 
@@ -235,7 +236,7 @@ export async function streamAssistantChat(
     chatTitle = created.title;
   }
 
-  const apiKeys = await getUserApiKeys(authUser.userId, createServerSupabase());
+  const apiKeys = await getPersonalApiKeys(authUser.userId, createServerSupabase());
   const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
   if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
 
