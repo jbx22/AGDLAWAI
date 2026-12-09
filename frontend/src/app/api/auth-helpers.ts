@@ -6,7 +6,7 @@
 
 import { auth } from "@/lib/auth";
 import { supabase } from "@/db";
-import { jsonHttpError } from "@/lib/http-error";
+import { HttpError, jsonHttpError } from "@/lib/http-error";
 
 export interface AuthUser {
   userId: string;
@@ -51,7 +51,7 @@ export async function optionalAuth(): Promise<AuthUser | null> {
   try {
     return await requireAuth();
   } catch (error) {
-    if (error instanceof Response && (error.status === 401 || error.status === 403)) return null;
+    if ((error instanceof HttpError || error instanceof Response) && (error.status === 401 || error.status === 403)) return null;
     throw error;
   }
 }
