@@ -1,5 +1,7 @@
 "use strict";
 const el = id => document.getElementById(id);
+let accessToken = null;
+const authHeaders = () => accessToken ? {Authorization:"Bearer "+accessToken} : {};
 let authenticated = false, wordReady = false, original = "", generation = 0, busy = false;
 function refresh() {
     const allowed = el("confirm").checked && Boolean(el("excerpt").value.trim());
@@ -31,7 +33,7 @@ el("copy").onclick = async () => {
 };
 async function checkAccount() {
     try {
-        const r = await fetch("/api/clause-review", { cache:"no-store" });
+        const r = await fetch("/api/clause-review", { cache:"no-store", headers:authHeaders() });
         authenticated = r.ok;
         if (r.ok) {
             const config = await r.json();
@@ -40,6 +42,7 @@ async function checkAccount() {
             }
         }
     } catch { authenticated = false; }
+    el("disconnect").hidden = !accessToken;
     el("login").hidden = authenticated; refresh();
 }
 void checkAccount();
@@ -48,7 +51,7 @@ el("generate").onclick = async () => {
     const sequence = ++generation;
     busy = true; el("result").hidden = true; refresh(); el("status").textContent = "جارٍ إعداد الصياغة…";
     try {
-        const response = await fetch("/api/clause-review", { method:"POST", headers:{"Content-Type":"application/json"},
+        const response = await fetch("/api/clause-review", { method:"POST", headers:{"Content-Type":"application/json", ...authHeaders()},
             body:JSON.stringify({excerpt:el("excerpt").value, instruction:el("instruction").value, model:el("model").value,
                 provider:el("provider").value, consent:el("confirm").checked}) });
         if (sequence !== generation) return;
@@ -65,6 +68,29 @@ el("generate").onclick = async () => {
 };
 if (typeof Office !== "undefined") Office.onReady(info => {
     if (info.host !== Office.HostType.Word) return;
+    if (Office.context.ui?.displayDialogAsync) el("login").onclick = async event => {
+        event.preventDefault();
+        const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+        const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
+        const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+        Office.context.ui.displayDialogAsync(location.origin+"/word/authorize.html?challenge="+challenge,
+            {height:60,width:45,displayInIframe:false},result => {
+                if (result.status !== Office.AsyncResultStatus.Succeeded) { el("status").textContent="تعذر فتح نافذة تسجيل الدخول."; return; }
+                const dialog=result.value;
+                dialog.addEventHandler(Office.EventType.DialogMessageReceived,async event => {
+                    try {
+                        if (event.origin && event.origin !== location.origin) return;
+                        const data=JSON.parse(event.message);
+                        if (data.challenge !== challenge || typeof data.code !== "string") return;
+                        dialog.close();
+                        const r=await fetch("/api/word/session",{method:"POST",headers:{"Content-Type":"application/json"},
+                            body:JSON.stringify({action:"exchange",code:data.code,verifier})});
+                        if(!r.ok) throw Error();
+                        accessToken=(await r.json()).token; await checkAccount();
+                    } catch { el("status").textContent="تعذر تفعيل الجلسة. أعد تسجيل الدخول."; }
+                });
+            });
+    };
     wordReady = Office.context.requirements.isSetSupported("WordApi","1.4");
     el("read").disabled = false;
     el("read").onclick = () => Office.context.document.getSelectedDataAsync(Office.CoercionType.Text, result => {
@@ -91,4 +117,9 @@ el("apply").onclick = async () => {
         original = ""; invalidate(); el("status").textContent = "أُدرج التعديل. يمكنك قبوله أو رفضه داخل Word.";
     } catch (err) { el("status").textContent = err.message || "تعذر إدراج التعديل."; }
     finally { busy = false; refresh(); }
+};
+
+el("disconnect").onclick = async () => {
+    try { await fetch("/api/word/session",{method:"DELETE",headers:authHeaders()}); }
+    finally { accessToken=null; original=""; el("excerpt").value=""; invalidate(); await checkAccount(); }
 };

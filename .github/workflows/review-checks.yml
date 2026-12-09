@@ -42,6 +42,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: node --check public/sw.js
       - run: node --check public/word/taskpane.js
+      - run: node --check public/word/authorize.js
       - run: node --check public/drive/import.js
       - name: Validate Word pilot manifest structure
         run: python3 scripts/check-word-manifest.py

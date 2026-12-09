@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {spawn} from "node:child_process";
-import {randomBytes,randomUUID,scryptSync} from "node:crypto";
+import {createHash,randomBytes,randomUUID,scryptSync} from "node:crypto";
 import {setTimeout as delay} from "node:timers/promises";
 import postgres from "postgres";
 
@@ -85,6 +85,20 @@ try {
     assert.equal((await owner.request("/api/review-jobs",json("PATCH",{id,action:"cancel"}))).status,200);
     const [chat]=await sql`insert into chats(user_id,title) values(${owner.user.id},'Fixture chat') returning id`;
     await sql`insert into chat_messages(chat_id,role,content) values(${chat.id},'user','"Fixture"'::jsonb)`;
+    const verifier=randomBytes(32).toString("base64url"), challenge=createHash("sha256").update(verifier).digest("base64url");
+    const consent=await owner.request("/api/word/session",json("POST",{action:"authorize",challenge}));
+    assert.equal(consent.status,200);
+    const code=(await consent.json()).code;
+    const exchange=v=>fetch(origin+"/api/word/session",{...json("POST",{action:"exchange",code,verifier:v}),headers:{origin,"content-type":"application/json"}});
+    assert.equal((await exchange(randomBytes(32).toString("base64url"))).status,401);
+    const exchanged=await exchange(verifier);assert.equal(exchanged.status,200);
+    const token=(await exchanged.json()).token;
+    assert.equal((await exchange(verifier)).status,401);
+    const scoped={headers:{authorization:"Bearer "+token,origin}};
+    assert.equal((await fetch(origin+"/api/clause-review",scoped)).status,200);
+    assert.equal((await fetch(origin+"/api/review-jobs",scoped)).status,401);
+    assert.equal((await fetch(origin+"/api/word/session",{...scoped,method:"DELETE"})).status,200);
+    assert.equal((await fetch(origin+"/api/clause-review",scoped)).status,401);
     const prompt={model:"ollama-local",chat_id:chat.id,request_id:randomUUID(),messages:[{role:"user",content:"Summarize the synthetic clause."}]};
     const stream=await owner.request("/api/chat",json("POST",prompt));
     assert.equal(stream.status,200);
