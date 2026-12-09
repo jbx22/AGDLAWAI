@@ -1,4 +1,4 @@
-import { createServerSupabase } from "./supabase";
+import { createServerQueries } from "./postgresQueries";
 import {
     resolveModel,
     DEFAULT_TITLE_MODEL,
@@ -25,9 +25,9 @@ function resolveTitleModel(apiKeys: UserApiKeys): string {
 
 export async function getUserModelSettings(
     userId: string,
-    db?: ReturnType<typeof createServerSupabase>,
+    db?: ReturnType<typeof createServerQueries>,
 ): Promise<UserModelSettings> {
-    const client = db ?? createServerSupabase();
+    const client = db ?? createServerQueries();
     const { data } = await client
         .from("user_profiles")
         .select("tabular_model")

@@ -1,6 +1,6 @@
 /**
  * Project / document access helpers — ported from backend/src/lib/access.ts.
- * Uses Drizzle ORM instead of Supabase client.
+ * Uses Drizzle ORM instead of PostgreSQL client.
  */
 import { db } from "@/db";
 import { projects, documents } from "@/db/schema";

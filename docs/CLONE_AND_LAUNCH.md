@@ -86,10 +86,6 @@ If `.env.local.example` is missing, copy from the repo root `.env.example` and a
 Required values:
 
 - `DATABASE_URL`
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY`
 - `AUTH_SECRET`
 - `AUTH_URL`
 - `NEXT_PUBLIC_APP_URL`
@@ -106,10 +102,10 @@ Generate an auth secret:
 npx auth secret
 ```
 
-Use the Supabase Postgres connection string for `DATABASE_URL`, preferably the transaction pooler URL for serverless deployments. Then push the Drizzle schema to Supabase:
+Use a private development PostgreSQL connection string for `DATABASE_URL`. Apply the tracked migrations:
 
 ```bash
-npm run db:push
+npm run db:setup
 ```
 
 Start the app:
@@ -126,7 +122,7 @@ Open:
 
 Mike originally uses:
 
-- Supabase Auth and Postgres
+- PostgreSQL-backed authentication and database
 - Express backend routes
 - frontend calls into backend APIs
 - S3-compatible storage
@@ -134,7 +130,7 @@ Mike originally uses:
 JBL should use:
 
 - Auth.js / NextAuth for auth
-- Supabase Postgres with Drizzle for database
+- Private PostgreSQL with Drizzle for database
 - Next.js API routes under `frontend/src/app/api`
 - Cloudflare R2 for storage
 - next-intl for Arabic and English UI
@@ -144,9 +140,9 @@ When porting a Mike feature, follow this order:
 1. Find the original Mike UI flow.
 2. Find the backend endpoint it calls.
 3. Recreate the endpoint as a Next.js route under `frontend/src/app/api`.
-4. Replace Supabase calls with Drizzle queries.
-5. Replace Supabase auth checks with `requireAuth`.
-6. Replace Supabase file storage with R2 helpers.
+4. Use direct Drizzle queries.
+5. Use server-side `requireAuth` checks.
+6. Use private R2 storage helpers.
 7. Keep the UI behavior the same unless JBL branding or Arabic support requires a change.
 8. Run lint and build before marking the task finished.
 

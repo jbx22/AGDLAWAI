@@ -19,6 +19,14 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Check retired vendor references
+        working-directory: .
+        run: |
+          if git grep -ilE 'sup[a]base' -- .; then
+            echo "Retired database vendor references remain."
+            exit 1
+          fi
+          if git ls-files | grep -iE 'sup[a]base'; then exit 1; fi
       - run: npm ci
       - run: npx tsc --noEmit
       - run: node --check public/sw.js

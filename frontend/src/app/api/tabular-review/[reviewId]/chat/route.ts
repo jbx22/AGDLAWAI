@@ -11,7 +11,7 @@ import {
   requireTabularReviewAccess,
   runLLMStream,
   TABULAR_TOOLS,
-  createServerSupabase,
+  createServerQueries,
 } from "../../_helpers";
 import { db } from "@/db";
 import { tabularReviewChatMessages, tabularReviewChats } from "@/db/schema";
@@ -75,7 +75,7 @@ export async function POST(
           docStore: new Map(),
           docIndex: {},
           userId: access.userId,
-          db: createServerSupabase(),
+          db: createServerQueries(),
           write,
           extraTools: TABULAR_TOOLS,
           tabularStore,

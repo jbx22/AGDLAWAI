@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { requireAdmin } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
@@ -10,12 +10,12 @@ export async function GET() {
     const principal = await requireAdmin();
 
     // --- Counts -----------------------------------------------------------
-    const { data: allProfiles } = await supabase.from("user_profiles").select("user_id, role, account_status, message_credits_used, tier");
-    const { count: usersCount } = await supabase.from("users").select("*", { count: "exact", head: true });
-    const { count: projectsCount } = await supabase.from("projects").select("*", { count: "exact", head: true });
-    const { count: documentsCount } = await supabase.from("documents").select("*", { count: "exact", head: true });
-    const { count: chatsCount } = await supabase.from("chats").select("*", { count: "exact", head: true });
-    const { count: tabularReviewsCount } = await supabase.from("tabular_reviews").select("*", { count: "exact", head: true });
+    const { data: allProfiles } = await serverQueries.from("user_profiles").select("user_id, role, account_status, message_credits_used, tier");
+    const { count: usersCount } = await serverQueries.from("users").select("*", { count: "exact", head: true });
+    const { count: projectsCount } = await serverQueries.from("projects").select("*", { count: "exact", head: true });
+    const { count: documentsCount } = await serverQueries.from("documents").select("*", { count: "exact", head: true });
+    const { count: chatsCount } = await serverQueries.from("chats").select("*", { count: "exact", head: true });
+    const { count: tabularReviewsCount } = await serverQueries.from("tabular_reviews").select("*", { count: "exact", head: true });
 
     const profiles = allProfiles ?? [];
     const activeUsers = profiles.filter((p) => p.account_status === "active").length;
@@ -32,7 +32,7 @@ export async function GET() {
     const tiers = Object.entries(tierMap).map(([tier, count]) => ({ tier, count }));
 
     // --- Subscriptions / financials --------------------------------------
-    const { data: allSubs } = await supabase.from("subscriptions").select("*");
+    const { data: allSubs } = await serverQueries.from("subscriptions").select("*");
     const subs = allSubs ?? [];
     const paidSubs = subs.filter((s) => s.status === "paid");
     const pendingSubs = subs.filter((s) => s.status === "pending");
@@ -47,7 +47,7 @@ export async function GET() {
     const payingUserIds = new Set(paidSubs.map((s) => s.user_id).filter(Boolean));
 
     // --- Recent users ----------------------------------------------------
-    let recentQuery = supabase
+    let recentQuery = serverQueries
       .from("users")
       .select("id, email, display_name, created_at")
       .order("created_at", { ascending: false })
@@ -60,7 +60,7 @@ export async function GET() {
     // Enrich with profile data
     const userIds = (rawRecentUsers ?? []).map((u) => u.id);
     const { data: profileMap } = userIds.length
-      ? await supabase.from("user_profiles").select("*").in("user_id", userIds)
+      ? await serverQueries.from("user_profiles").select("*").in("user_id", userIds)
       : { data: [] as any[] };
 
     const profileByUserId: Record<string, any> = {};
@@ -91,7 +91,7 @@ export async function GET() {
     }
 
     // --- Admins ----------------------------------------------------------
-    let adminQuery = supabase
+    let adminQuery = serverQueries
       .from("user_profiles")
       .select("user_id, role, account_status, suspension_reason, updated_at")
       .in("role", ["admin", "super_admin"]);
@@ -103,7 +103,7 @@ export async function GET() {
     const { data: rawAdmins } = await adminQuery;
     const adminUserIds = (rawAdmins ?? []).map((a) => a.user_id);
     const { data: adminUserMap } = adminUserIds.length
-      ? await supabase.from("users").select("id, email, display_name").in("id", adminUserIds)
+      ? await serverQueries.from("users").select("id, email, display_name").in("id", adminUserIds)
       : { data: [] as any[] };
 
     const adminByUserId: Record<string, any> = {};
@@ -125,7 +125,7 @@ export async function GET() {
     });
 
     // --- Audit logs ------------------------------------------------------
-    const { data: auditLogs } = await supabase
+    const { data: auditLogs } = await serverQueries
       .from("admin_audit_logs")
       .select("*")
       .order("created_at", { ascending: false })
@@ -143,7 +143,7 @@ export async function GET() {
 
     // --- Signups per day (last 30 days) ----------------------------------
     // Use a simple approach: count from users table
-    const { data: allUsers } = await supabase
+    const { data: allUsers } = await serverQueries
       .from("users")
       .select("created_at");
     const signupBuckets: Record<string, number> = {};

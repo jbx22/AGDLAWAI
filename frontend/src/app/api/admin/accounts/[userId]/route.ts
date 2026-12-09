@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { passwordFields, validPassword } from "@/lib/accountPasswords";
 import { adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
@@ -8,14 +8,14 @@ const ADMIN_ROLES = new Set(["user", "admin", "super_admin"]);
 const STATUSES = new Set(["active", "suspended"]);
 
 async function getTarget(userId: string) {
-  const { data: user } = await supabase
+  const { data: user } = await serverQueries
     .from("users")
     .select("id, email, display_name")
     .eq("id", userId)
     .maybeSingle();
   if (!user) return null;
 
-  const { data: profile } = await supabase
+  const { data: profile } = await serverQueries
     .from("user_profiles")
     .select("user_id, role, account_status")
     .eq("user_id", userId)
@@ -100,13 +100,13 @@ export async function PATCH(
     }
 
     if (Object.keys(userUpdate).length > 0) {
-      await supabase
+      await serverQueries
         .from("users")
         .update({ updated_at: new Date().toISOString(), ...userUpdate })
         .eq("id", userId);
     }
     if (Object.keys(profileUpdate).length > 0) {
-      await supabase
+      await serverQueries
         .from("user_profiles")
         .update({ updated_at: new Date().toISOString(), ...profileUpdate })
         .eq("user_id", userId);
@@ -172,7 +172,7 @@ export async function DELETE(
       ipAddress: adminIp(req.headers),
     });
 
-    const { error } = await supabase.from("user_profiles")
+    const { error } = await serverQueries.from("user_profiles")
       .update({ account_status: "deleted", updated_at: new Date().toISOString() })
       .eq("user_id", userId);
     if (error) throw error;

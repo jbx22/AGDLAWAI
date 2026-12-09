@@ -234,6 +234,14 @@ export default function SuperAdminPage() {
     const [accessDenied, setAccessDenied] = useState(false);
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+    const [systemConfig, setSystemConfig] = useState<Record<string, boolean> | null>(null);
+    useEffect(() => {
+        if (activeTab !== "config") return;
+        let cancelled = false;
+        setSystemConfig(null);
+        api<Record<string, boolean>>("/api/admin/system-config").then(value => { if (!cancelled) setSystemConfig(value); }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [activeTab]);
 
     // New admin form
     const [newAdmin, setNewAdmin] = useState({
@@ -1818,24 +1826,24 @@ export default function SuperAdminPage() {
                             <div className="space-y-3">
                                 {[
                                     {
-                                        key: "NEXT_PUBLIC_SUPABASE_URL",
-                                        label: "Supabase URL",
-                                        check: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+                                        key: "database",
+                                        label: "Private PostgreSQL connection",
+                                        check: systemConfig?.database,
                                     },
                                     {
-                                        key: "SUPABASE_SERVICE_ROLE_KEY",
-                                        label: "Service role key",
-                                        check: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+                                        key: "r2",
+                                        label: "Private Cloudflare R2 storage",
+                                        check: systemConfig?.r2,
                                     },
                                     {
-                                        key: "MOYASAR_SECRET_KEY",
-                                        label: "Moyasar secret key",
-                                        check: !!process.env.MOYASAR_SECRET_KEY,
+                                        key: "moyasar",
+                                        label: "Moyasar payment configuration",
+                                        check: systemConfig?.moyasar,
                                     },
                                     {
-                                        key: "NEXTAUTH_SECRET",
-                                        label: "NextAuth secret",
-                                        check: !!process.env.NEXTAUTH_SECRET,
+                                        key: "auth",
+                                        label: "Auth.js configuration",
+                                        check: systemConfig?.auth,
                                     },
                                 ].map((env) => (
                                     <div
@@ -1857,7 +1865,7 @@ export default function SuperAdminPage() {
                                                     : "text-red-400"
                                             }`}
                                         >
-                                            {env.check ? (
+                                            {env.check === undefined ? "Unknown" : env.check ? (
                                                 <>
                                                     <Check className="h-3.5 w-3.5" />
                                                     Set
@@ -1936,10 +1944,10 @@ export default function SuperAdminPage() {
                             </h3>
                             <div className="space-y-1 text-sm text-gray-400">
                                 <p>AGD LAW AI — Super Admin Panel</p>
-                                <p>Next.js 16.2.6 · Supabase · Moyasar</p>
+                                <p>Next.js 16.2.6 · PostgreSQL · Moyasar</p>
                                 <p className="text-xs">
                                     Build fullstack · All analytics queries run against
-                                    live Supabase Postgres
+                                    live PostgreSQL
                                 </p>
                             </div>
                         </div>

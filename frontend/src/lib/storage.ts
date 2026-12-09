@@ -36,15 +36,20 @@ function getClient(): S3Client {
   return cachedClient;
 }
 
-const BUCKET = process.env.R2_BUCKET_NAME ?? "mike";
+const BUCKET = process.env.R2_BUCKET_NAME?.trim() || "mike";
 const LOCAL_STORAGE_ROOT =
   process.env.LOCAL_STORAGE_DIR ?? (process.env.VERCEL ? "/tmp/jbl-uploads" : ".data/uploads");
 
-export const storageEnabled = Boolean(
-  R2_ENDPOINT &&
-  process.env.R2_ACCESS_KEY_ID &&
-  process.env.R2_SECRET_ACCESS_KEY,
-);
+const r2Configured = Boolean(R2_ENDPOINT && process.env.R2_ACCESS_KEY_ID &&
+  process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME?.trim());
+const storageMode = process.env.AGD_DOCUMENT_STORAGE;
+export const storageEnabled = storageMode === "local" ? false : r2Configured;
+
+function assertStorageMode() {
+  if (storageMode === "r2" && !r2Configured) {
+    throw new Error("Private R2 storage is selected but not configured");
+  }
+}
 
 function requireStorageConfig(): void {
   if (!storageEnabled) {
@@ -76,6 +81,7 @@ export async function uploadFile(
   content: ArrayBuffer,
   contentType: string,
 ): Promise<void> {
+  assertStorageMode();
   if (!storageEnabled) {
     const { mkdir, writeFile } = await import("node:fs/promises");
     const filePath = localStoragePath(key);
@@ -100,6 +106,7 @@ export async function uploadFile(
 // ---------------------------------------------------------------------------
 
 export async function downloadFile(key: string): Promise<ArrayBuffer | null> {
+  assertStorageMode();
   if (!storageEnabled) {
     try {
       const { readFile } = await import("node:fs/promises");
@@ -130,6 +137,7 @@ export async function downloadFile(key: string): Promise<ArrayBuffer | null> {
 // ---------------------------------------------------------------------------
 
 export async function deleteFile(key: string): Promise<void> {
+  assertStorageMode();
   if (!storageEnabled) {
     try {
       const { unlink } = await import("node:fs/promises");
@@ -152,6 +160,7 @@ export async function getSignedUrl(
   expiresIn = 3600,
   downloadFilename?: string,
 ): Promise<string | null> {
+  assertStorageMode();
   if (!storageEnabled) return null;
   try {
     const client = getClient();

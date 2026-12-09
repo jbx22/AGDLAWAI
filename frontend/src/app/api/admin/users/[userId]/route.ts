@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { adminIp, requireAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
@@ -16,7 +16,7 @@ export async function PATCH(
     const body = await req.json();
 
     // Fetch target user
-    const { data: user } = await supabase
+    const { data: user } = await serverQueries
       .from("users")
       .select("id, email")
       .eq("id", userId)
@@ -29,7 +29,7 @@ export async function PATCH(
       );
     }
 
-    const { data: targetProfile } = await supabase
+    const { data: targetProfile } = await serverQueries
       .from("user_profiles")
       .select("user_id, role")
       .eq("user_id", userId)
@@ -105,7 +105,7 @@ export async function PATCH(
 
     update.updated_at = new Date().toISOString();
 
-    await supabase
+    await serverQueries
       .from("user_profiles")
       .update(update)
       .eq("user_id", userId);

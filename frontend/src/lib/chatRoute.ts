@@ -1,12 +1,12 @@
 import { saudiLegalContext } from "./legal/saudiSources";
 /**
- * Chat route helpers — Supabase-backed.
+ * Chat route helpers — PostgreSQL-backed.
  *
- * Replaces the old Drizzle implementations with real Supabase REST queries.
+ * Replaces the old Drizzle implementations with direct PostgreSQL queries.
  */
 
 import { NextResponse } from "next/server";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { requireAuth, type AuthUser } from "@/app/api/auth-helpers";
 import {
   buildDocContext,
@@ -18,7 +18,7 @@ import {
   runLLMStream,
   type ChatMessage,
 } from "@/lib/chatTools";
-import { createServerSupabase } from "@/lib/supabase";
+import { createServerQueries } from "@/lib/postgresQueries";
 import { getUserModelSettings } from "@/lib/userSettings";
 import { getPersonalApiKeys } from "@/lib/userApiKeys";
 import { completeText, DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
@@ -78,7 +78,7 @@ export async function canAccessProject(
   projectId: string,
   authUser: AuthUser
 ): Promise<boolean> {
-  const { data: project } = await supabase
+  const { data: project } = await serverQueries
     .from("projects")
     .select("id, user_id, shared_with")
     .eq("id", projectId)
@@ -100,7 +100,7 @@ export async function getAccessibleChat(
   chatId: string,
   authUser: AuthUser
 ): Promise<AccessibleChat | null> {
-  const { data: chat } = await supabase
+  const { data: chat } = await serverQueries
     .from("chats")
     .select("id, title, user_id, project_id")
     .eq("id", chatId)
@@ -119,7 +119,7 @@ export async function getAccessibleChat(
 export async function listChats() {
   try {
     const authUser = await requireAuth();
-    const { data: rows } = await supabase
+    const { data: rows } = await serverQueries
       .from("chats")
       .select("id, project_id, user_id, title, created_at")
       .eq("user_id", authUser.userId)
@@ -144,7 +144,7 @@ export async function createChat(projectId?: string | null) {
     );
   }
 
-  const { data: chat, error } = await supabase
+  const { data: chat, error } = await serverQueries
     .from("chats")
     .insert({
       user_id: authUser.userId,
@@ -220,7 +220,7 @@ export async function streamAssistantChat(
         { status: 404 }
       );
     }
-    const { data: created, error: createErr } = await supabase
+    const { data: created, error: createErr } = await serverQueries
       .from("chats")
       .insert({
         user_id: authUser.userId,
@@ -247,7 +247,7 @@ export async function streamAssistantChat(
     .reverse()
     .find((message) => message.role === "user");
   if (lastUser) {
-    await supabase.from("chat_messages").insert({
+    await serverQueries.from("chat_messages").insert({
       chat_id: activeChatId,
       role: "user",
       content: lastUser.content,
@@ -264,23 +264,23 @@ export async function streamAssistantChat(
         write(
           `data: ${JSON.stringify({ type: "chat_id", chatId })}\n\n`
         );
-        const supabase = createServerSupabase();
+        const serverQueries = createServerQueries();
         const workflowStore = await buildWorkflowStore(
           authUser.userId,
           authUser.userEmail,
-          supabase
+          serverQueries
         );
 
         const { docIndex, docStore } = resolvedProjectId
           ? await buildProjectDocContext(
               resolvedProjectId,
               authUser.userId,
-              supabase
+              serverQueries
             )
           : await buildDocContext(
               messages,
               authUser.userId,
-              supabase,
+              serverQueries,
               chatId
             );
         const docAvailability = Object.entries(docIndex).map(
@@ -292,7 +292,7 @@ export async function streamAssistantChat(
         const enrichedMessages = await enrichWithPriorEvents(
           messages,
           chatId,
-          supabase,
+          serverQueries,
           docIndex
         );
         const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
@@ -302,7 +302,7 @@ export async function streamAssistantChat(
           docStore,
           docIndex,
           userId: authUser.userId,
-          db: supabase,
+          db: serverQueries,
           write,
           workflowStore,
           model,
@@ -313,7 +313,7 @@ export async function streamAssistantChat(
         const annotations = extractAnnotations(fullText, docIndex, events);
 
         // Save assistant response
-        await supabase.from("chat_messages").insert({
+        await serverQueries.from("chat_messages").insert({
           chat_id: chatId,
           role: "assistant",
           content: events.length ? events : null,
@@ -321,7 +321,7 @@ export async function streamAssistantChat(
         });
 
         if (!chatTitle && lastUser?.content) {
-          await supabase
+          await serverQueries
             .from("chats")
             .update({ title: lastUser.content.slice(0, 120) })
             .eq("id", activeChatId);
@@ -361,10 +361,10 @@ export async function generateChatTitle(chatId: string, message: string) {
         { status: 404 }
       );
 
-    const supabase = createServerSupabase();
+    const serverQueries = createServerQueries();
     const { title_model, api_keys } = await getUserModelSettings(
       authUser.userId,
-      supabase
+      serverQueries
     );
     const titleText = await completeText({
       model: title_model,
@@ -374,7 +374,7 @@ export async function generateChatTitle(chatId: string, message: string) {
     });
     const title = titleText.trim() || message.slice(0, 60);
 
-    await supabase
+    await serverQueries
       .from("chats")
       .update({ title })
       .eq("id", chatId);
@@ -397,7 +397,7 @@ export async function renameChat(chatId: string, title: string) {
     );
   }
 
-  const { error } = await supabase
+  const { error } = await serverQueries
     .from("chats")
     .update({ title })
     .eq("id", chatId)

@@ -183,7 +183,7 @@ async function main() {
   console.log('║   JBL BIZ LAW — Database Seeding        ║');
   console.log('╚══════════════════════════════════════════╝\n');
 
-  console.log(`Connecting to Supabase Postgres...`);
+  console.log(`Connecting to PostgreSQL...`);
   
   // Seed system workflows via raw SQL (avoids schema import complexity)
   for (const wf of SYSTEM_WORKFLOWS) {
