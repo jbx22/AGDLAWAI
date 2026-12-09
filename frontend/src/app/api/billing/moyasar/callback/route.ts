@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { subscriptions, userProfiles } from "@/db/schema";
 import { getBillingPlan } from "@/lib/billing/plans";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 type MoyasarCallback = {
     id?: string;
@@ -39,38 +39,52 @@ async function fetchVerifiedInvoice(invoiceId: string): Promise<VerifiedInvoice 
         cache: "no-store",
     });
     if (!response.ok) return null;
-    return (await response.json()) as VerifiedInvoice;
+    const invoice = (await response.json()) as VerifiedInvoice;
+    return invoice.id === invoiceId ? invoice : null;
 }
 
-async function applyPaidSubscription(payload: MoyasarCallback | null) {
-    const plan = getBillingPlan(payload?.metadata?.plan_id);
+async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<boolean> {
+    const planId = payload?.metadata?.plan_id;
+    const plan = getBillingPlan(planId);
     const userId = payload?.metadata?.user_id;
+    if (!payload?.id || payload.status !== "paid" || !plan || !userId ||
+        plan.id !== planId || plan.amountHalalas <= 0 ||
+        payload.amount !== plan.amountHalalas || payload.currency !== "SAR") {
+        return false;
+    }
 
-    if (payload?.status === "paid" && plan && userId) {
+    return db.transaction(async (tx) => {
+        // Serialize callbacks for a user, including concurrent GET/POST retries.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + userId}))`);
+        const existing = await tx.select({ id: subscriptions.id })
+            .from(subscriptions)
+            .where(and(eq(subscriptions.provider, "moyasar"),
+                eq(subscriptions.provider_invoice_id, payload.id!)))
+            .limit(1);
+        if (existing.length > 0) return true;
+
         const periodEnd = new Date();
         periodEnd.setMonth(periodEnd.getMonth() + 1);
+        const updated = await tx.update(userProfiles)
+            .set({ tier: plan.tier, updated_at: new Date() })
+            .where(eq(userProfiles.user_id, userId))
+            .returning({ user_id: userProfiles.user_id });
+        if (updated.length !== 1) throw new Error("Payment account profile not found");
 
-        await db
-            .update(userProfiles)
-            .set({
-                tier: plan.tier,
-                updated_at: new Date(),
-            })
-            .where(eq(userProfiles.user_id, userId));
-
-        await db.insert(subscriptions).values({
+        await tx.insert(subscriptions).values({
             user_id: userId,
             provider: "moyasar",
-            provider_invoice_id: payload.id ?? null,
+            provider_invoice_id: payload.id,
             plan_id: plan.id,
             tier: plan.tier,
             status: "paid",
-            amount_cents: payload.amount ?? plan.amountHalalas,
-            currency: payload.currency ?? "SAR",
+            amount_cents: plan.amountHalalas,
+            currency: "SAR",
             current_period_end: periodEnd,
-            metadata: payload,
+            metadata: { id: payload.id, status: payload.status, plan_id: plan.id },
         });
-    }
+        return true;
+    });
 }
 
 export async function POST(req: NextRequest) {
@@ -84,17 +98,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, detail: "Payment verification unavailable" }, { status: 202 });
     }
 
-    await applyPaidSubscription(verified);
-
-    return NextResponse.json({ ok: true });
+    const applied = await applyPaidSubscription(verified);
+    return NextResponse.json({ ok: applied }, { status: applied ? 200 : 422 });
 }
 
 export async function GET(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("id") ?? undefined;
     const verified = id ? await fetchVerifiedInvoice(id) : null;
-    if (verified) {
-        await applyPaidSubscription(verified);
-    }
-
-    return NextResponse.redirect(new URL(`/subscription?payment=${verified?.status === "paid" ? "success" : "pending"}`, req.url), 303);
+    const applied = verified ? await applyPaidSubscription(verified) : false;
+    return NextResponse.redirect(new URL(`/subscription?payment=${applied ? "success" : "pending"}`, req.url), 303);
 }
