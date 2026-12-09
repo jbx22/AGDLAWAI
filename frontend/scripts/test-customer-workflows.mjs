@@ -10,7 +10,7 @@ if (dsn.hostname !== "127.0.0.1" || dsn.pathname !== "/agd_test") throw Error("D
 const sql = postgres(dsn.toString(),{max:2,prepare:false});
 const origin = "http://127.0.0.1:3411";
 const password = randomBytes(18).toString("hex");
-let providerCalls = 0;
+let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
 const localModel = createServer(async(req,res) => {
     const chunks = [];
     for await(const chunk of req) chunks.push(chunk);
@@ -20,7 +20,21 @@ const localModel = createServer(async(req,res) => {
     providerCalls++;
     if (data.stream) {
         res.writeHead(200,{"content-type":"text/event-stream"});
-        res.end('data: '+JSON.stringify({choices:[{delta:{content:"Synthetic streaming answer."}}]})+'\n\ndata: [DONE]\n\n');
+        const names = data.tools?.map(tool=>tool.function.name) ?? [];
+        let delta = {content:"Synthetic streaming answer."};
+        const call=(name,input)=>({tool_calls:[{index:0,id:randomUUID(),type:"function",function:{name,arguments:JSON.stringify(input)}}]});
+        const last=data.messages.at(-1);
+        if(names.includes("delegate_document_review")) {
+            if(last.role !== "tool") delta=call("delegate_document_review",{task:"Check the synthetic text",documents:["doc-0"]});
+            else parentReceivedBrief=last.content.includes("Verified fixture brief");
+        } else if(names.length===1 && names[0]==="read_document") {
+            if(last.role !== "tool") delta=call("read_document",{doc_id:"doc-0"});
+            else {
+                reviewerRead=last.content.includes("Synthetic contract fixture");
+                delta={content:"Verified fixture brief"};
+            }
+        }
+        res.end('data: '+JSON.stringify({choices:[{delta}]})+'\n\ndata: [DONE]\n\n');
         return;
     }
     res.writeHead(200,{"content-type":"application/json"});
@@ -104,7 +118,8 @@ try {
     const stream=await owner.request("/api/chat",json("POST",prompt));
     assert.equal(stream.status,200);
     const output=await stream.text();
-    assert.match(output,/Synthetic streaming answer/);
+    const deltas=output.split("\n").filter(line=>line.startsWith("data: {")).map(line=>JSON.parse(line.slice(6)));
+    assert.equal(deltas.filter(event=>event.type==="content_delta").map(event=>event.text).join(""),"Synthetic streaming answer.");
     assert.match(output,/\[DONE\]/);
     assert.equal((await owner.request("/api/chat",json("POST",prompt))).status,409);
     const [saved]=await sql`select generation_state from chat_messages where request_id=${prompt.request_id}`;
@@ -117,6 +132,12 @@ try {
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
     const {exerciseUI}=await import("./test-integration-ui.mjs");
     await exerciseUI(origin,owner.cookies,project.id);
+    const team=await owner.request("/api/projects/"+project.id+"/chat",json("POST",{
+        model:"ollama-local",messages:[{role:"user",content:"/review-team Check the synthetic fixture"}]}));
+    assert.equal(team.status,200);
+    assert.match(await team.text(),/\[DONE\]/);
+    assert.ok(reviewerRead,"Child reviewer read its assigned test document");
+    assert.ok(parentReceivedBrief,"Parent received the reviewer brief");
     const exported=await owner.request("/api/projects/"+project.id+"/integrity");
     assert.equal(exported.status,200);
     const snapshot=await exported.json();
