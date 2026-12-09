@@ -17,6 +17,7 @@ export function isModelAvailable(
 ): boolean {
     const provider = getModelProvider(modelId);
     if (!provider) return false;
+    if (apiKeys[provider]?.configured) return true;
     if (!isModelAllowedForTier(modelId, tier)) return false;
     return isProviderAvailable(provider, apiKeys);
 }
