@@ -154,7 +154,7 @@ const plans = {
             cadence: "",
             body: "للمستقلين والطلاب والمستخدمين الجدد",
             features: [
-                "5 تحليلات عقود شهرياً",
+                "5 طلبات ذكاء اصطناعي شهرياً",
                 "شروح مبسطة للعقود بالذكاء الاصطناعي",
                 "تلخيص عقود عربي ↔ إنجليزي",
                 "مراجعة أساسية لعقود NDA",
@@ -165,11 +165,11 @@ const plans = {
         {
             id: "business",
             name: "الأعمال",
-            price: "$29",
+            price: "110 ر.س",
             cadence: "شهرياً",
             body: "للشركات الناشئة والمتاجر والوكالات والمستشارين",
             features: [
-                "100 تحليل عقد شهرياً",
+                "100 طلب ذكاء اصطناعي شهرياً",
                 "إنشاء العقود بالذكاء الاصطناعي",
                 "كشف المخاطر القانونية",
                 "دعم العقود العربية والإنجليزية",
@@ -182,7 +182,7 @@ const plans = {
         {
             id: "founder_pro",
             name: "المؤسس الاحترافية",
-            price: "$99",
+            price: "370 ر.س",
             cadence: "شهرياً",
             body: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
             features: [
@@ -224,7 +224,7 @@ const plans = {
             cadence: "",
             body: "For freelancers, students, and first-time users",
             features: [
-                "5 contract analyses/month",
+                "5 AI requests/month",
                 "Basic AI explanations",
                 "Arabic ↔ English contract summaries",
                 "Basic NDA review",
@@ -235,11 +235,11 @@ const plans = {
         {
             id: "business",
             name: "Business",
-            price: "$29",
+            price: "SAR 110",
             cadence: "/month",
             body: "For startups, consultants, ecommerce, and agencies",
             features: [
-                "100 contract analyses/month",
+                "100 AI requests/month",
                 "AI contract drafting",
                 "Risk detection",
                 "Arabic + English contracts",
@@ -252,7 +252,7 @@ const plans = {
         {
             id: "founder_pro",
             name: "Founder Pro",
-            price: "$99",
+            price: "SAR 370",
             cadence: "/month",
             body: "For founders, SMEs, and cross-border businesses",
             features: [
