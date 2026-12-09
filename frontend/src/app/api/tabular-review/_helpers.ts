@@ -284,10 +284,11 @@ export function parseMessages(value: unknown): ChatMessage[] {
     }));
 }
 
-export async function buildTabularStore(review: ReviewRow): Promise<TabularCellStore> {
+export async function buildTabularStore(review: ReviewRow, userId: string, userEmail: string): Promise<TabularCellStore> {
   const columns = parseColumns(review).map((column) => ({ index: column.index, name: column.name }));
   const cells = await db.select().from(tabularCells).where(eq(tabularCells.review_id, review.id));
-  const docIds = [...new Set(cells.map((cell) => cell.document_id))];
+  const docIds = await filterAccessibleDocumentIds([...new Set(cells.map((cell) => cell.document_id))], userId, userEmail);
+  const allowed = new Set(docIds);
   const docs = docIds.length
     ? await db
         .select({ id: documents.id, filename: documents.filename })
@@ -298,7 +299,7 @@ export async function buildTabularStore(review: ReviewRow): Promise<TabularCellS
   return {
     columns,
     documents: docs,
-    cells: new Map(cells.map((cell) => [`${cell.column_index}:${cell.document_id}`, parseCellContent(cell.content)])),
+    cells: new Map(cells.filter(cell => allowed.has(cell.document_id)).map((cell) => [`${cell.column_index}:${cell.document_id}`, parseCellContent(cell.content)])),
   };
 }
 

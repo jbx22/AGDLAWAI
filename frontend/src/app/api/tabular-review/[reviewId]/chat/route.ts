@@ -68,7 +68,7 @@ export async function POST(
       content: lastUser.content,
     });
 
-    const tabularStore = await buildTabularStore(access.review);
+    const tabularStore = await buildTabularStore(access.review, access.userId, access.userEmail);
     const apiMessages = buildTabularMessages(messages, tabularStore, access.review.title ?? "Untitled Review");
 
     return createSseStream(async (write) => {
@@ -106,7 +106,7 @@ export async function POST(
         }
       } catch (error) {
         console.error("POST /api/tabular-review/[reviewId]/chat stream error:", error);
-        write(`data: ${JSON.stringify({ type: "error", message: String(error) })}\n\n`);
+        write(`data: ${JSON.stringify({ type: "error", message: "Unable to complete this review. Please try again." })}\n\n`);
         write("data: [DONE]\n\n");
       }
     });

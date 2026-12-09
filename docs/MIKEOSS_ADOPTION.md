@@ -1,0 +1,7 @@
+# Selective MikeOSS adoption
+Upstream reference: https://github.com/open-legal-products/mike/tree/9d3f0fc116f365949c5de191d88462741703d450 (v2.0.0 release features and later fixes). AGD retains its independent PostgreSQL, Auth.js, R2, Arabic UI and WG3 architecture. Preserve existing AGPL attribution and review licensing before importing upstream source. This change is an AGD implementation inspired by upstream citation, integrity and access-control features, not a wholesale code import.
+- Existing quote checking and private playbook records retained.
+- Owner-only unsigned integrity snapshots cover all ready active document versions (max 30 documents and 100 MiB total); partial or unavailable sources fail rather than imply completeness. SHA-256 detects changes against a trusted recorded digest; it is not a digital signature. The database records export digest/count, not the contents.
+- Tabular assistant store rechecks document access, removes unauthorized cells and only exposes tabular tools.
+- CI runs migrations against disposable PostgreSQL; production migration is additive. Backup and staging restore still required.
+- Future work: Office add-in (OAuth and tenant isolation), durable jobs and resumable streams, subagents with budget limits, provider routing, optional local models and external connectors with user consent, signed exports. Do not enable outbound integrations or paid infrastructure without testing.

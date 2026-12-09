@@ -503,3 +503,12 @@ export const contractPlaybooks = pgTable("contract_playbooks", {
   created_at: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
   updated_at: timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
 }, table=>[index("contract_playbooks_user_idx").on(table.user_id)]);
+
+export const projectIntegrityExports = pgTable("project_integrity_exports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  project_id: uuid("project_id").notNull().references(() => projects.id, {onDelete:"cascade"}),
+  user_id: uuid("user_id").notNull().references(() => users.id, {onDelete:"cascade"}),
+  manifest_sha256: text("manifest_sha256").notNull(),
+  document_count: integer("document_count").notNull(),
+  created_at: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+}, table=>[index("project_integrity_exports_project_idx").on(table.project_id,table.created_at)]);

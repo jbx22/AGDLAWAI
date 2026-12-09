@@ -1221,8 +1221,9 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
     ) : null;
 
     const toolbarActions = (
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-3">
             {actionsDropdown}
+            {project?.is_owner && tab === "documents" && <a href={`/api/projects/${projectId}/integrity`} className="inline-flex min-h-11 items-center rounded-md border px-3 text-xs font-medium" title="SHA-256 integrity snapshot, not a digital signature">سجل سلامة الملفات · Integrity manifest</a>}
             {tab === "documents" && (
                 <>
                     <button
