@@ -22,9 +22,12 @@ export async function POST(request: Request) {
     const to = process.env.CONTACT_TO_EMAIL;
     const from = process.env.CONTACT_FROM_EMAIL ?? "AGD LAW AI <onboarding@resend.dev>";
 
-    if (resendKey && to) {
+    if (!resendKey || !to) {
+        return NextResponse.json({ error: "Contact delivery is not configured" }, { status: 503 });
+    }
+    try {
         const resend = new Resend(resendKey);
-        await resend.emails.send({
+        const { error } = await resend.emails.send({
             from,
             to,
             subject: `AGD contact request: ${payload.topic}`,
@@ -40,6 +43,9 @@ export async function POST(request: Request) {
                 payload.message,
             ].join("\n"),
         });
+        if (error) return NextResponse.json({ error: "Contact delivery failed" }, { status: 502 });
+    } catch {
+        return NextResponse.json({ error: "Contact delivery failed" }, { status: 502 });
     }
 
     return NextResponse.json({ ok: true });
