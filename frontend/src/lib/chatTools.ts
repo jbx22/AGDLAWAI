@@ -2747,9 +2747,9 @@ export async function runLLMStream(params: {
         apiKeys,
         projectId,
     } = params;
-    const activeTools = extraTools?.length
-        ? [...TOOLS, ...WORKFLOW_TOOLS, ...extraTools]
-        : [...TOOLS, ...WORKFLOW_TOOLS];
+    const activeTools = tabularStore
+        ? [...(extraTools ?? [])]
+        : extraTools?.length ? [...TOOLS, ...WORKFLOW_TOOLS, ...extraTools] : [...TOOLS, ...WORKFLOW_TOOLS];
 
     // Extract system prompt; pass remaining turns to the adapter as
     // plain user/assistant messages.
@@ -3147,14 +3147,7 @@ export async function buildDocContext(
         }
     }
 
-    console.log(
-        "[buildDocContext] available docs:",
-        Object.entries(docIndex).map(([label, info]) => ({
-            label,
-            filename: info.filename,
-            document_id: info.document_id,
-        })),
-    );
+    // Do not log customer document names or IDs.
     return { docIndex, docStore };
 }
 

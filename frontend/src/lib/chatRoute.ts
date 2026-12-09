@@ -52,12 +52,13 @@ function errorResponse(err: unknown, context: string) {
 }
 
 function parseMessages(value: unknown): ChatMessage[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 200) return null;
   const messages: ChatMessage[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const row = item as Record<string, unknown>;
-    if (typeof row.role !== "string") return null;
+    if (row.role !== "user" && row.role !== "assistant") return null;
+    if (typeof row.content === "string" && row.content.length > 200_000) return null;
     messages.push({
       role: row.role,
       content: typeof row.content === "string" ? row.content : "",
