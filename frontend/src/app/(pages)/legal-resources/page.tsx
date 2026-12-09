@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useUserProfile } from "@/contexts/UserProfileContext";
 
 const sources = [
   { title: "الأنظمة واللوائح السعودية", english: "Saudi laws and regulations", href: "https://my.gov.sa/en/rules", detail: "البوابة الوطنية — فهرس الأنظمة حسب الجهة والموضوع" },
@@ -8,6 +9,25 @@ const sources = [
 ];
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 export default function LegalResourcesPage() {
+  const { profile } = useUserProfile();
+  const [trialEnabled, setTrialEnabled] = useState(false);
+  const [trialCode, setTrialCode] = useState("");
+  const [trialSent, setTrialSent] = useState(false);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialMessage, setTrialMessage] = useState("");
+  useEffect(() => {
+    fetch("/api/billing/trial", { cache: "no-store" }).then(r => r.json()).then(d => setTrialEnabled(d.enabled === true)).catch(() => {});
+  }, []);
+  async function trial(action: "send" | "verify") {
+    setTrialBusy(true); setTrialMessage("");
+    try {
+      const res = await fetch("/api/billing/trial", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action, code: trialCode}) });
+      if (!res.ok) throw new Error("تعذر التحقق. تحقق من الرمز أو حاول لاحقاً.");
+      if (action === "send") { setTrialSent(true); setTrialMessage("تم إرسال طلب رمز التحقق إلى بريد حسابك."); }
+      else { setTrialEnabled(false); setTrialMessage("تم تفعيل باقة المستكشف. أعد تحميل الصفحة لتحديث الرصيد."); }
+    } catch (e) { setTrialMessage(e instanceof Error ? e.message : "تعذر التحقق."); }
+    finally { setTrialBusy(false); }
+  }
   const [date, setDate] = useState("");
   const [lead, setLead] = useState(7);
   const [saved, setSaved] = useState(false);
@@ -33,6 +53,11 @@ export default function LegalResourcesPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <header><h1 className="text-2xl font-bold text-[#151827]">المصادر القانونية ومواعيد العقود</h1>
       <p className="mt-2 text-sm text-gray-600">Legal resources and contract deadlines</p></header>
+      {(trialEnabled && profile?.tier === "Free") && <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تفعيل باقة المستكشف المجانية</h2><p className="mt-2 text-sm">خمسة طلبات ذكاء اصطناعي شهرياً بعد التحقق من بريد حسابك. لا يلزم الدفع.</p>
+        <button type="button" disabled={trialBusy} onClick={()=>trial("send")} className="mt-3 min-h-12 rounded-lg border px-4">إرسال رمز التحقق</button>
+        {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">تفعيل</button></div>}
+      </section>}
+      {trialMessage && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{trialMessage}</p>}
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">المصادر الرسمية السعودية</h2>
         <p className="mt-2 text-sm text-gray-600">تحقق من النص النظامي وتاريخ نفاذه قبل الاعتماد عليه. هذه روابط رسمية وليست قاعدة نصوص قانونية متكاملة.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-[#a38b4b]"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
