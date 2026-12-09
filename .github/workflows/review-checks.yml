@@ -96,4 +96,7 @@ jobs:
             curl --proto '=https' --fail --silent --show-error --max-time 30 --output /dev/null --header "Authorization: Bearer $AGD_TOKEN" "$AGD_WEBHOOK"
           fi
       - name: Verify public Cloudflare route, deployed revision and PostgreSQL migration
+        env:
+          AGD_SMOKE_EMAIL: ${{ secrets.AGD_SMOKE_EMAIL }}
+          AGD_SMOKE_PASSWORD: ${{ secrets.AGD_SMOKE_PASSWORD }}
         run: node frontend/scripts/verify-production.mjs
