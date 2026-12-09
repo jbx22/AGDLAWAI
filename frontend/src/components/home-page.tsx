@@ -501,6 +501,14 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
+            <section id="sign-contract" className="mx-auto max-w-7xl px-5 py-12 md:px-8">
+                <div className="rounded-xl border border-[#ded6c3] bg-[#fdfcf8] p-6 md:p-8">
+                    <h2 className="text-2xl font-bold text-[#151827]">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
+                    <p className="mt-3 leading-8 text-[#55565c]">{locale === "ar" ? "حلّل العقد وصغ مسودته هنا، ثم أرسل النسخة النهائية التي اعتمدتها للتوقيع الإلكتروني عبر منصتنا الشقيقة. لا يتم نقل مستنداتك أو حسابك تلقائياً." : "Review and draft here, then send your approved final version for electronic signature through our sister platform. Documents and accounts are not transferred automatically."}</p>
+                    <a href="https://wg3.wasfai.com" rel="noreferrer" className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-[#1a1a2e] px-5 py-3 font-bold text-white">{locale === "ar" ? "انتقل إلى وقّع" : "Open WG3"}</a>
+                </div>
+            </section>
+
             <section id="pricing" className="bg-[#fdfcf8]">
                 <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
                     <div className="max-w-3xl">
