@@ -54,11 +54,13 @@ export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
   const email = ((session?.user?.email as string | undefined) ?? "").toLowerCase();
   if (!userId || !email) return null;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("user_profiles")
     .select("role, account_status")
     .eq("user_id", userId)
     .maybeSingle();
+
+  if (profileError) return null;
 
   if (
     profile?.account_status === "suspended" ||
