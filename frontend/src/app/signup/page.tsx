@@ -22,13 +22,13 @@ const copy = {
         email: "البريد الإلكتروني",
         emailPlaceholder: "أدخل بريدك الإلكتروني",
         password: "كلمة المرور",
-        passwordPlaceholder: "أنشئ كلمة مرور من 6 أحرف على الأقل",
+        passwordPlaceholder: "أنشئ كلمة مرور من 10 أحرف على الأقل",
         confirmPassword: "تأكيد كلمة المرور",
         confirmPasswordPlaceholder: "أعد إدخال كلمة المرور",
         submit: "إنشاء الحساب",
         loading: "جار إنشاء الحساب...",
         passwordsMismatch: "كلمتا المرور غير متطابقتين",
-        passwordTooShort: "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
+        passwordTooShort: "يجب أن تتكون كلمة المرور من 10 أحرف على الأقل",
         failed: "حدث خطأ أثناء إنشاء الحساب",
         successTitle: "تم إنشاء الحساب",
         successBody: "جار تحويلك إلى الصفحة الرئيسية...",
@@ -51,13 +51,13 @@ const copy = {
         email: "Email",
         emailPlaceholder: "Enter your email",
         password: "Password",
-        passwordPlaceholder: "Create a password, at least 6 characters",
+        passwordPlaceholder: "Create a password, at least 10 characters",
         confirmPassword: "Confirm password",
         confirmPasswordPlaceholder: "Re-enter your password",
         submit: "Create account",
         loading: "Creating account...",
         passwordsMismatch: "Passwords do not match",
-        passwordTooShort: "Password must be at least 6 characters",
+        passwordTooShort: "Password must be at least 10 characters",
         failed: "Something went wrong while creating the account",
         successTitle: "Account created",
         successBody: "Redirecting you to the app...",
@@ -121,7 +121,7 @@ export default function SignupPage() {
             return;
         }
 
-        if (password.length < 6) {
+        if (password.length < 10) {
             setError(t.passwordTooShort);
             setLoading(false);
             return;

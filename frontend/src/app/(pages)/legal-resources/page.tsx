@@ -35,6 +35,43 @@ export default function LegalResourcesPage() {
   const [date, setDate] = useState("");
   const [lead, setLead] = useState(7);
   const [saved, setSaved] = useState(false);
+  const [mailAvailable, setMailAvailable] = useState(false);
+  const [mailStatus, setMailStatus] = useState("");
+  const [pendingReminders, setPendingReminders] = useState<{ id: string; deadline: string; notifyAt: string }[]>([]);
+
+  useEffect(() => {
+    if (!profile) {
+      setMailAvailable(false);
+      setPendingReminders([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetch("/api/contract-reminders", { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => {
+        setMailAvailable(payload?.enabled === true && payload?.verified === true);
+        setPendingReminders(payload?.reminders ?? []);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [profile]);
+
+  async function emailReminder(id?: string) {
+    setMailStatus("");
+    try {
+      const response = await fetch("/api/contract-reminders" + (id ? "?id=" + encodeURIComponent(id) : ""), id
+        ? { method: "DELETE" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deadline: date, leadDays: lead }) });
+      if (!response.ok) throw new Error("تعذر تحديث التذكير. تحقق من الموعد وحاول مرة أخرى.");
+      if (id) setPendingReminders(current => current.filter(reminder => reminder.id !== id));
+      else {
+        const latest = await fetch("/api/contract-reminders", { cache: "no-store" });
+        if (latest.ok) setPendingReminders((await latest.json()).reminders ?? []);
+      }
+      setMailStatus(id ? "تم إلغاء التذكير." : "تم جدولة التذكير على بريد حسابك.");
+    } catch (error) {
+      setMailStatus(error instanceof Error ? error.message : "تعذر تحديث التذكير.");
+    }
+  }
   function exportReminder() {
     if (!datePattern.test(date)) return;
     const day = date.replaceAll("-", "");
@@ -87,6 +124,14 @@ export default function LegalResourcesPage() {
         <select id="lead" value={lead} onChange={e=>{setLead(Number(e.target.value));setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3">{[1,3,7,14,30].map(n=><option key={n} value={n}>{n} أيام</option>)}</select>
         <button type="button" disabled={!datePattern.test(date)} onClick={exportReminder} className="mt-4 min-h-12 w-full rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-40">تنزيل ملف التقويم</button>
         {saved && <p role="status" className="mt-3 text-sm text-green-700">تم إنشاء ملف التقويم. يجب استيراده والتحقق من التنبيه في تطبيق التقويم.</p>}
+        {mailAvailable && <button type="button" disabled={!datePattern.test(date)} onClick={() => void emailReminder()}
+          className="mt-2 min-h-12 w-full rounded-lg border px-4 disabled:opacity-50">جدولة تذكير إلى بريدي</button>}
+        {pendingReminders.map(reminder => <div key={reminder.id} className="mt-3 flex items-center justify-between gap-3 rounded-lg border p-3">
+          <span>موعد العقد <bdi>{reminder.deadline}</bdi></span>
+          <button type="button" onClick={() => void emailReminder(reminder.id)} className="min-h-11 rounded-lg border px-3">إلغاء التذكير</button>
+        </div>)}
+        {mailStatus && <p role="status" className="mt-3 text-sm">{mailStatus}</p>}
+
       </section>
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
       <Wg3Handoff />

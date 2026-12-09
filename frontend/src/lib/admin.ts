@@ -62,14 +62,12 @@ export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
 
   if (profileError) return null;
 
-  if (
-    profile?.account_status === "suspended" ||
-    profile?.account_status === "deleted"
-  ) {
+  if (profile?.account_status !== "active") {
     return null;
   }
 
-  const envRole = envRoleForEmail(email);
+  const { data: verified } = await supabase.from("users").select("email_verified_at").eq("id", userId).maybeSingle();
+  const envRole = verified?.email_verified_at ? envRoleForEmail(email) : null;
   const profileRole = profile?.role as AdminRole | undefined;
   const role =
     envRole === "super_admin" || profileRole === "super_admin"

@@ -4,7 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-    metadataBase: new URL("https://jbl-dun.vercel.app"),
+    metadataBase: new URL("https://agdlawai.com"),
     title: "AGD LAW AI | Arabic AI for International Business Law",
     description:
         "AI legal infrastructure built for the Arabic world, helping Arabic speakers navigate GCC, US, and European business contracts with confidence.",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     },
     openGraph: {
         type: "website",
-        url: "https://jbl-dun.vercel.app",
+        url: "https://agdlawai.com",
         siteName: "AGD LAW AI",
         title: "AGD LAW AI | Arabic AI for International Business Law",
         description:

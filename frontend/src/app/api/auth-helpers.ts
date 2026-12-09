@@ -31,10 +31,7 @@ export async function requireAuth(): Promise<AuthUser> {
 
   if (error) throw jsonHttpError("Account verification unavailable", 503);
 
-  if (
-    profile?.account_status === "suspended" ||
-    profile?.account_status === "deleted"
-  ) {
+  if (profile?.account_status !== "active") {
     throw jsonHttpError("Account is not active", 403);
   }
 

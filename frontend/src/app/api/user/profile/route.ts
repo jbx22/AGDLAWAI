@@ -89,7 +89,8 @@ export async function GET(req: NextRequest) {
 
     const creditsUsed = new Date(row.credits_reset_date).getTime() <= Date.now() ? 0 : (row.message_credits_used ?? 0);
     const tier = row.tier || "Free";
-    const envRole = envRoleForEmail(userEmail);
+    const [owner] = await db.select({ verifiedAt: users.email_verified_at }).from(users).where(eq(users.id, userId));
+    const envRole = owner?.verifiedAt ? envRoleForEmail(userEmail) : null;
     const role =
       envRole === "super_admin" || row.role === "super_admin"
         ? "super_admin"

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/db";
+import { createAccount } from "@/lib/accounts";
+import { validPassword } from "@/lib/accountPasswords";
 import { adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
-const DEFAULT_TABULAR_MODEL = "gpt-5.6-luna";
 const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
 export async function GET() {
@@ -64,58 +65,28 @@ export async function POST(req: NextRequest) {
     if (!ADMIN_ROLES.has(role)) {
       return NextResponse.json({ detail: "Role must be admin or super_admin" }, { status: 400 });
     }
-    if (password.length < 10) {
+    if (!validPassword(password)) {
       return NextResponse.json(
-        { detail: "Temporary password must be at least 10 characters" },
+        { detail: "Temporary password must be 10–128 characters" },
         { status: 400 }
       );
     }
 
-    // Check if user already exists
-    const { data: existingUsers } = await supabase.auth.admin.listUsers();
-    const existing = existingUsers?.users?.find(
-      (u) => u.email?.toLowerCase() === email
-    );
-    if (existing) {
-      return NextResponse.json({ detail: "Email already exists" }, { status: 409 });
-    }
-
-    // Create user in Supabase Auth
-    const { data, error } = await supabase.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { display_name: displayName },
-    });
-
-    if (error || !data.user) {
-      return NextResponse.json(
-        { detail: error?.message || "Failed to create user" },
-        { status: 500 }
-      );
-    }
-
-    // Create profile
-    await supabase.from("user_profiles").insert({
-      user_id: data.user.id,
-      display_name: displayName,
-      role,
-      account_status: "active",
-      tabular_model: DEFAULT_TABULAR_MODEL,
-    });
+    const user = await createAccount({ email, password, displayName, role });
+    if (!user) return NextResponse.json({ detail: "Email already registered" }, { status: 409 });
 
     await writeAdminLog({
       actor,
       action: "admin_account.created",
       entityType: "user",
-      entityId: data.user.id,
-      targetUserId: data.user.id,
+      entityId: user.id,
+      targetUserId: user.id,
       metadata: { email, role },
       ipAddress: adminIp(req.headers),
     });
 
     return NextResponse.json(
-      { id: data.user.id, email, role },
+      { id: user.id, email, role },
       { status: 201 }
     );
   } catch (err) {

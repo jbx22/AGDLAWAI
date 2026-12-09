@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/db";
+import { passwordFields, validPassword } from "@/lib/accountPasswords";
 import { adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
@@ -86,24 +87,16 @@ export async function PATCH(
     }
     if ("password" in body && String(body.password ?? "").length > 0) {
       const password = String(body.password);
-      if (password.length < 10) {
+      if (!validPassword(password)) {
         return NextResponse.json(
           {
             detail:
-              "Temporary password must be at least 10 characters",
+              "Temporary password must be 10–128 characters",
           },
           { status: 400 }
         );
       }
-      // Update password via Supabase Auth Admin API
-      const { error: authError } =
-        await supabase.auth.admin.updateUserById(userId, {
-          password,
-        });
-      if (authError) {
-        console.error("Supabase update password error:", authError);
-      }
-      userUpdate.password_changed = true;
+      Object.assign(userUpdate, await passwordFields(password));
     }
 
     if (Object.keys(userUpdate).length > 0) {
@@ -179,15 +172,10 @@ export async function DELETE(
       ipAddress: adminIp(req.headers),
     });
 
-    // Delete from Supabase Auth
-    const { error: authErr } =
-      await supabase.auth.admin.deleteUser(userId);
-    if (authErr) {
-      console.error("Supabase delete user error:", authErr);
-    }
-
-    // Delete profile (cascade should handle users table)
-    await supabase.from("user_profiles").delete().eq("user_id", userId);
+    const { error } = await supabase.from("user_profiles")
+      .update({ account_status: "deleted", updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    if (error) throw error;
 
     return NextResponse.json({ ok: true });
   } catch (err) {
