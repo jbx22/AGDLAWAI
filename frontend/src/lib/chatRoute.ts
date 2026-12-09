@@ -20,6 +20,7 @@ import {
 import { createServerSupabase } from "@/lib/supabase";
 import { getUserApiKeys, getUserModelSettings } from "@/lib/userSettings";
 import { completeText, DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
+import { reserveChatCredit } from "@/lib/billing/consumeCredit";
 
 type AccessibleChat = {
   id: string;
@@ -234,21 +235,9 @@ export async function streamAssistantChat(
     chatTitle = created.title;
   }
 
-  // Increment message credits
-  const { data: currentProfile } = await supabase
-    .from("user_profiles")
-    .select("message_credits_used")
-    .eq("user_id", authUser.userId)
-    .maybeSingle();
-
-  const currentCredits = currentProfile?.message_credits_used ?? 0;
-  await supabase
-    .from("user_profiles")
-    .update({
-      message_credits_used: currentCredits + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", authUser.userId);
+  const apiKeys = await getUserApiKeys(authUser.userId, createServerSupabase());
+  const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
+  if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
 
   const lastUser = [...messages]
     .reverse()
@@ -277,7 +266,6 @@ export async function streamAssistantChat(
           authUser.userEmail,
           supabase
         );
-        const apiKeys = await getUserApiKeys(authUser.userId, supabase);
 
         const { docIndex, docStore } = resolvedProjectId
           ? await buildProjectDocContext(
