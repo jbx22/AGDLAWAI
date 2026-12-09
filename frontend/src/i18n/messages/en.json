@@ -53,7 +53,7 @@
     "loggingIn": "Logging in...",
     "creatingAccount": "Creating account...",
     "passwordsDontMatch": "Passwords do not match",
-    "passwordMinLength": "Password must be at least 6 characters",
+    "passwordMinLength": "Password must be at least 10 characters",
     "accountCreated": "Account created!",
     "redirecting": "Redirecting you...",
     "termsPrefix": "By signing up, you agree to our",

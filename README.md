@@ -8,17 +8,31 @@ This is the complete, consolidated project — backend + frontend + docs + agent
 
 ---
 
+## Coolify production
+
+Deploy the repository as a Docker Compose application using /docker-compose.yml.
+The database service runs on an internal Docker network with persistent data.
+Route only the agd service on port 3000. Its process applies the tracked SQL
+migrations at startup and uses an independent persistent volume for documents.
+Keep the generated authentication, download and database credentials with the
+production backup. Check /api/health for an HTTP 200 with database set to postgres.
+
+The verified trial and contract email reminders are opt-in deployment settings.
+Configure the AGD sender and test delivery before enabling AGD_VERIFIED_TRIAL_ENABLED
+or AGD_EMAIL_REMINDERS_ENABLED. Moyasar checkout requires an AGD merchant key.
+Renewals use invoice checkout.
+
 ## Architecture
 
 | Layer | Stack |
 |---|---|
 | **Framework** | Next.js 16 (App Router, Turbopack) |
-| **Database** | Supabase Postgres + Drizzle ORM |
+| **Database** | Private PostgreSQL + Drizzle ORM |
 | **Auth** | Auth.js v5 (NextAuth) + credentials provider |
 | **Storage** | Cloudflare R2 (S3-compatible) |
 | **i18n** | next-intl (Arabic/English bilingual) |
 | **UI** | TailwindCSS, shadcn/ui, Framer Motion, Radix UI |
-| **Deployment** | Vercel free tier compatible |
+| **Deployment** | Coolify Docker Compose |
 
 ## Contents
 

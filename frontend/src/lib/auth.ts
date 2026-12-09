@@ -1,15 +1,12 @@
-/**
- * NextAuth credentials provider that validates against Supabase Auth.
- *
- * Replaces the old Drizzle-based password verification with
- * supabase.auth.signInWithPassword().
- */
-
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { createSupabaseAuthClient } from "./supabaseAuth";
+import { db } from "@/db";
+import { users, userProfiles } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { matchesPassword, passwordFields } from "./accountPasswords";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
   providers: [
     Credentials({
       name: "credentials",
@@ -18,28 +15,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-        const email = (credentials.email as string).toLowerCase();
-        const password = credentials.password as string;
-
-        const anonClient = createSupabaseAuthClient();
-        if (!anonClient) return null;
-
-        const { data, error } = await anonClient.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (error || !data.user) {
-          console.warn("Supabase Auth sign-in failed:", error?.message);
-          return null;
+        if (typeof credentials?.email !== "string" || typeof credentials.password !== "string" ||
+            !credentials.password || credentials.password.length > 128) return null;
+        const email = credentials.email.trim().toLowerCase();
+        const [record] = await db.select({
+          id: users.id, email: users.email, name: users.display_name, hash: users.password_hash,
+          salt: users.password_salt, accountStatus: userProfiles.account_status,
+        }).from(users).innerJoin(userProfiles, eq(userProfiles.user_id, users.id))
+          .where(eq(users.email, email)).limit(1);
+        if (!record || record.accountStatus !== "active") return null;
+        if (!await matchesPassword(credentials.password, record.hash, record.salt)) return null;
+        if (!record.hash.startsWith("scrypt:")) {
+          await db.update(users).set(await passwordFields(credentials.password)).where(and(eq(users.id, record.id), eq(users.password_hash, record.hash)));
         }
-
-        return {
-          id: data.user.id,
-          email: data.user.email,
-          name: data.user.user_metadata?.display_name || null,
-        };
+        return { id: record.id, email: record.email, name: record.name };
       },
     }),
   ],

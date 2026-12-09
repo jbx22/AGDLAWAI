@@ -1,0 +1,52 @@
+services:
+  agd:
+    build:
+      context: .
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      AGD_PRIVATE_POSTGRES: "true"
+      AGD_DB_PASSWORD: ${SERVICE_PASSWORD_64_AGDDB}
+      AUTH_SECRET: ${SERVICE_PASSWORD_64_AGDAUTH}
+      DOWNLOAD_SIGNING_SECRET: ${SERVICE_PASSWORD_64_AGDDOWNLOAD}
+      AGD_VERIFIED_TRIAL_ENABLED: ${AGD_VERIFIED_TRIAL_ENABLED:-false}
+      AGD_EMAIL_REMINDERS_ENABLED: ${AGD_EMAIL_REMINDERS_ENABLED:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      CONTACT_FROM_EMAIL: ${CONTACT_FROM_EMAIL:-}
+      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MOYASAR_SECRET_KEY: ${MOYASAR_SECRET_KEY:-}
+      LOCAL_STORAGE_DIR: /var/lib/agd/documents
+    expose:
+      - "3000"
+    volumes:
+      - agd_documents:/var/lib/agd/documents
+    networks:
+      - default
+      - agd_private
+
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: agd
+      POSTGRES_USER: agd
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_AGDDB}
+    volumes:
+      - agd_postgres:/var/lib/postgresql
+    networks:
+      - agd_private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agd -d agd"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+networks:
+  agd_private:
+    internal: true
+
+volumes:
+  agd_documents:
+  agd_postgres:

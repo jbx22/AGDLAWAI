@@ -21,6 +21,7 @@ export const users = pgTable("users", {
   password_hash: text("password_hash").notNull(),
   password_salt: text("password_salt").notNull(),
   display_name: text("display_name"),
+  email_verified_at: timestamp("email_verified_at", { withTimezone: true }),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -467,3 +468,24 @@ export const documentEditsMessageFk = foreignKey({
   foreignColumns: [chatMessages.id],
   name: "document_edits_chat_message_id_fkey",
 });
+
+export const trialChallenges = pgTable("trial_challenges", {
+  user_id: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  challenge_hash: text("challenge_hash").notNull(),
+  nonce: uuid("nonce").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  sent_at: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const contractReminders = pgTable("contract_reminders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  user_id: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  deadline: text("deadline").notNull(),
+  notify_at: timestamp("notify_at", { withTimezone: true }).notNull(),
+  sent_at: timestamp("sent_at", { withTimezone: true }),
+  claimed_until: timestamp("claimed_until", { withTimezone: true }),
+}, table => [
+  index("agd_reminders_due_idx").on(table.notify_at, table.sent_at),
+  uniqueIndex("agd_reminders_unique").on(table.user_id, table.deadline, table.notify_at),
+]);
