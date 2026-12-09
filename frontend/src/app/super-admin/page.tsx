@@ -1818,14 +1818,14 @@ export default function SuperAdminPage() {
                             <div className="space-y-3">
                                 {[
                                     {
-                                        key: "NEXT_PUBLIC_SUPABASE_URL",
-                                        label: "Supabase URL",
-                                        check: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+                                        key: "NEXT_PUBLIC_PostgreSQL_URL",
+                                        label: "PostgreSQL URL",
+                                        check: !!process.env.NEXT_PUBLIC_PostgreSQL_URL,
                                     },
                                     {
-                                        key: "SUPABASE_SERVICE_ROLE_KEY",
+                                        key: "PostgreSQL_SERVICE_ROLE_KEY",
                                         label: "Service role key",
-                                        check: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+                                        check: !!process.env.PostgreSQL_SERVICE_ROLE_KEY,
                                     },
                                     {
                                         key: "MOYASAR_SECRET_KEY",
@@ -1936,10 +1936,10 @@ export default function SuperAdminPage() {
                             </h3>
                             <div className="space-y-1 text-sm text-gray-400">
                                 <p>AGD LAW AI — Super Admin Panel</p>
-                                <p>Next.js 16.2.6 · Supabase · Moyasar</p>
+                                <p>Next.js 16.2.6 · PostgreSQL · Moyasar</p>
                                 <p className="text-xs">
                                     Build fullstack · All analytics queries run against
-                                    live Supabase Postgres
+                                    live PostgreSQL Postgres
                                 </p>
                             </div>
                         </div>
