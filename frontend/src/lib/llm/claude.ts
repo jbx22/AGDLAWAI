@@ -1,3 +1,4 @@
+import { recordProviderUsage } from "./usage";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Tool } from "@anthropic-ai/sdk/resources/messages/messages";
 import type {
@@ -33,6 +34,15 @@ function apiKey(override?: string | null): string {
 function client(override?: string | null): Anthropic {
     const apiKeyValue = apiKey(override);
     return new Anthropic({ apiKey: apiKeyValue });
+}
+
+function trackUsage(model: string, key: string | null | undefined, usage: Anthropic.Message["usage"]) {
+    recordProviderUsage("claude", model, key, {
+        input: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+        output: usage.output_tokens,
+        cached: usage.cache_read_input_tokens,
+        cacheWrite: usage.cache_creation_input_tokens,
+    });
 }
 
 function toNativeMessages(
@@ -94,6 +104,7 @@ export async function streamClaude(
         }
 
         const final = await stream.finalMessage();
+        trackUsage(model, apiKeys?.claude, final.usage);
         if (sawThinking) callbacks.onReasoningBlockEnd?.();
         const stopReason = final.stop_reason;
         const assistantBlocks = final.content as ContentBlock[];
@@ -158,6 +169,7 @@ export async function completeClaudeText(params: {
         system: params.systemPrompt,
         messages: [{ role: "user", content: params.user }],
     });
+    trackUsage(params.model, params.apiKeys?.claude, resp.usage);
     const text = resp.content
         .filter((b): b is Anthropic.TextBlock => b.type === "text")
         .map((b) => b.text)

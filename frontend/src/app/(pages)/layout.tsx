@@ -7,6 +7,7 @@ import { ChatHistoryProvider } from "@/app/contexts/ChatHistoryContext";
 import { SidebarContext } from "@/app/contexts/SidebarContext";
 import { AppSidebar } from "@/app/components/shared/AppSidebar";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export default function BizLawLayout({
     children,
@@ -14,6 +15,7 @@ export default function BizLawLayout({
     children: React.ReactNode;
 }) {
     const { isAuthenticated, authLoading } = useAuth();
+    const pathname = usePathname();
 
     const [isSidebarOpenDesktop, setIsSidebarOpenDesktop] = useState(() => {
         if (typeof window !== "undefined") {
@@ -58,6 +60,19 @@ export default function BizLawLayout({
     };
 
 
+
+    if (!isAuthenticated && pathname === "/legal-resources") {
+        return (
+            <div className="min-h-dvh bg-[#f7f5ef]">
+                <header className="border-b bg-white px-4 py-3">
+                    <Link href="/" className="inline-flex min-h-11 items-center font-bold text-[#151827]">
+                        AGD LAW AI
+                    </Link>
+                </header>
+                <main>{children}</main>
+            </div>
+        );
+    }
 
     if (authLoading) {
         return (

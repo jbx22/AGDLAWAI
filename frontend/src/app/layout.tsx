@@ -1,19 +1,7 @@
 import type { Metadata } from "next";
-import { EB_Garamond, Noto_Sans_Arabic } from "next/font/google";
+import "./fonts.css";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-
-const arabicSans = Noto_Sans_Arabic({
-    variable: "--font-arabic-sans",
-    subsets: ["arabic"],
-    weight: ["400", "500", "600", "700", "800"],
-});
-
-const ebGaramond = EB_Garamond({
-    variable: "--font-eb-garamond",
-    subsets: ["latin"],
-    weight: ["400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
     metadataBase: new URL("https://jbl-dun.vercel.app"),
@@ -73,7 +61,7 @@ export default function RootLayout({
                 <meta name="application-name" content="AGD LAW AI" />
             </head>
             <body
-                className={`${arabicSans.variable} ${ebGaramond.variable} font-sans antialiased`}
+                className="font-sans antialiased"
             >
                 <Providers>{children}</Providers>
                 <script

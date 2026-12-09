@@ -1,3 +1,4 @@
+import { recordProviderUsage } from "./usage";
 import type {
     LlmMessage,
     NormalizedToolCall,
@@ -28,10 +29,26 @@ type ResponseFunctionCallItem = {
     arguments?: string;
 };
 
+type ResponseUsage = {
+    input_tokens?: number;
+    output_tokens?: number;
+    input_tokens_details?: { cached_tokens?: number };
+    output_tokens_details?: { reasoning_tokens?: number };
+};
+
+function trackUsage(model: string, key: string | null | undefined, usage: ResponseUsage) {
+    recordProviderUsage("openai", model, key, {
+        input: usage.input_tokens,
+        output: usage.output_tokens,
+        cached: usage.input_tokens_details?.cached_tokens,
+        reasoning: usage.output_tokens_details?.reasoning_tokens,
+    });
+}
+
 type ResponseStreamEvent = {
     type?: string;
     delta?: string;
-    response?: { id?: string; output_text?: string };
+    response?: { id?: string; output_text?: string; usage?: ResponseUsage };
     item?: ResponseFunctionCallItem;
 };
 
@@ -197,6 +214,9 @@ export async function streamOpenAI(
             buffer = extracted.rest;
 
             for (const event of extracted.events as ResponseStreamEvent[]) {
+                if ((event.type === "response.completed" || event.type === "response.incomplete") && event.response?.usage) {
+                    trackUsage(model, apiKeys?.openai, event.response.usage);
+                }
                 if (event.response?.id) {
                     previousResponseId = event.response.id;
                 }
@@ -280,11 +300,13 @@ export async function completeOpenAIText(params: {
     });
     const json = (await response.json()) as {
         output_text?: string;
+        usage?: ResponseUsage;
         output?: {
             content?: { type?: string; text?: string }[];
         }[];
     };
 
+    if (json.usage) trackUsage(params.model, params.apiKeys?.openai, json.usage);
     if (typeof json.output_text === "string") return json.output_text;
 
     return (
