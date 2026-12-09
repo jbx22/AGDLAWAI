@@ -4,17 +4,19 @@ import { eq, sql } from "drizzle-orm";
 import { getTierPolicy } from "./plans";
 import { providerForModel, type UserApiKeys } from "@/lib/llm";
 
-export async function reserveChatCredit(userId: string, model: string, keys: UserApiKeys) {
+type CreditTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function reserveChatCredit(userId: string, model: string, keys: UserApiKeys, tx?: CreditTransaction) {
     const provider = providerForModel(model);
     const ownKey = Boolean(keys[provider]?.trim());
     if (!ownKey && (provider !== "deepseek" || !process.env.DEEPSEEK_API_KEY?.trim())) {
         return { ok: false as const, status: 402, detail: "Configure your own provider key or select the included DeepSeek model." };
     }
-    return reserveModelAllowance(userId, ownKey);
+    return reserveModelAllowance(userId, ownKey, tx);
 }
 
-export async function reserveModelAllowance(userId: string, ownKey: boolean) {
-    return db.transaction(async (tx) => {
+export async function reserveModelAllowance(userId: string, ownKey: boolean, transaction?: CreditTransaction) {
+    const reserve = async (tx: CreditTransaction) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"chat-credit:" + userId}))`);
         const [profile] = await tx.select().from(userProfiles)
             .where(eq(userProfiles.user_id, userId)).limit(1);
@@ -39,5 +41,6 @@ export async function reserveModelAllowance(userId: string, ownKey: boolean) {
             updated_at: now,
         }).where(eq(userProfiles.user_id, userId));
         return { ok: true as const };
-    });
+    };
+    return transaction ? reserve(transaction) : db.transaction(reserve);
 }

@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {spawn} from "node:child_process";
+import {randomBytes,randomUUID,scryptSync} from "node:crypto";
+import {setTimeout as delay} from "node:timers/promises";
+import postgres from "postgres";
+
+const dsn = new URL(process.env.DATABASE_URL);
+if (dsn.hostname !== "127.0.0.1" || dsn.pathname !== "/agd_test") throw Error("Disposable CI database required");
+const sql = postgres(dsn.toString(),{max:2,prepare:false});
+const origin = "http://127.0.0.1:3411";
+const password = randomBytes(18).toString("hex");
+let providerCalls = 0;
+const localModel = createServer(async(req,res) => {
+    const chunks = [];
+    for await(const chunk of req) chunks.push(chunk);
+    const data = JSON.parse(Buffer.concat(chunks).toString());
+    assert.equal(req.url,"/v1/chat/completions");
+    assert.equal(data.model,"ci-model");
+    providerCalls++;
+    res.writeHead(200,{"content-type":"application/json"});
+    res.end(JSON.stringify({choices:[{message:{content:"Synthetic proposed clause."}}]}));
+});
+await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
+const server = spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
+    ...process.env,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
+    AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
+    AGD_OLLAMA_URL:"http://127.0.0.1:"+localModel.address().port,AGD_OLLAMA_MODEL:"ci-model"
+}});
+async function signIn() {
+    const email = randomUUID()+"@example.invalid", salt = randomBytes(16).toString("hex");
+    const hash = "scrypt:"+scryptSync(password,salt,64).toString("hex");
+    const [user] = await sql`insert into users(email,password_hash,password_salt) values(${email},${hash},${salt}) returning id`;
+    await sql`insert into user_profiles(user_id,tier) values(${user.id},'Explorer')`;
+    const cookies = new Map();
+    const request = async(path,options={}) => {
+        const res = await fetch(origin+path,{...options,redirect:"manual",headers:{
+            cookie:[...cookies.values()].join("; "),origin,...options.headers
+        }});
+        for (const raw of res.headers.getSetCookie()) {
+            const pair=raw.split(";")[0]; cookies.set(pair.slice(0,pair.indexOf("=")),pair);
+        }
+        return res;
+    };
+    const {csrfToken}=await (await request("/api/auth/csrf")).json();
+    const logged=await request("/api/auth/callback/credentials",{method:"POST",body:new URLSearchParams({email,password,csrfToken,callbackUrl:origin})});
+    assert.ok([200,302,303].includes(logged.status));
+    assert.equal((await (await request("/api/auth/session")).json()).user?.email,email);
+    return {user,request};
+}
+function json(method,data) { return {method,headers:{"content-type":"application/json"},body:JSON.stringify(data)}; }
+try {
+    let ready=false;
+    for(let i=0;i<50;i++) {
+        try { if ((await fetch(origin+"/api/auth/csrf")).ok) { ready=true;break; } } catch {}
+        await delay(250);
+    }
+    assert.ok(ready,"Next.js startup");
+    for(const path of ["/api/clause-review","/api/integrations/drive","/api/review-jobs"]) assert.equal((await fetch(origin+path)).status,401,path);
+    const owner=await signIn(), other=await signIn();
+    const clause={provider:"ollama",excerpt:"Synthetic payment clause",instruction:"Clarify timing",consent:true};
+    assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,consent:false}))).status,400);
+    const revision=await owner.request("/api/clause-review",json("POST",clause));
+    assert.equal(revision.status,200);assert.equal((await revision.json()).suggestion,"Synthetic proposed clause.");
+    assert.equal(providerCalls,1);
+    const [usage]=await sql`select message_credits_used from user_profiles where user_id=${owner.user.id}`;assert.equal(usage.message_credits_used,1);
+    assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,provider:"openrouter",model:"vendor/model"}))).status,402);
+    assert.equal((await owner.request("/api/user/api-keys/openrouter",json("PUT",{apiKey:"synthetic-test-only"}))).status,200);
+    assert.equal((await (await owner.request("/api/clause-review")).json()).openrouter,true);
+    assert.equal((await (await other.request("/api/clause-review")).json()).openrouter,false);
+    const [key]=await sql`select encrypted_key from user_api_keys where user_id=${owner.user.id} and provider='openrouter'`;
+    assert.notEqual(key.encrypted_key,"synthetic-test-only");
+    assert.equal((await owner.request("/api/user/api-keys/openrouter",{method:"DELETE"})).status,200);
+    assert.equal((await (await owner.request("/api/integrations/drive")).json()).configured,false);
+    const payload={requestId:randomUUID(),title:"Fixture",party:"buyer",jurisdiction:"sample",excerpt:"A synthetic contract excerpt.",consent:true};
+    const job=await owner.request("/api/review-jobs",json("POST",payload));assert.equal(job.status,202);
+    const {id}=await job.json();
+    assert.equal((await (await owner.request("/api/review-jobs",json("POST",payload))).json()).id,id);
+    assert.equal((await other.request("/api/review-jobs",json("PATCH",{id,action:"cancel"}))).status,409);
+    assert.equal((await owner.request("/api/review-jobs",json("PATCH",{id,action:"cancel"}))).status,200);
+    const [chat]=await sql`insert into chats(user_id,title) values(${owner.user.id},'Fixture chat') returning id`;
+    await sql`insert into chat_messages(chat_id,role,content) values(${chat.id},'user','"Fixture"'::jsonb)`;
+    const path="/api/chat/"+chat.id;
+    assert.equal((await other.request(path,{method:"DELETE"})).status,404);
+    assert.equal((await (await owner.request(path)).json()).messages.length,1);
+    assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
+    assert.equal((await owner.request(path)).status,404);
+    console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, disabled Drive, durable job controls and chat deletion.");
+} finally {
+    server.kill(); localModel.close(); await sql.end();
+}

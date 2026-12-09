@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { documents, documentVersions, projectIntegrityExports } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { downloadFile } from "@/lib/storage";
-import { createIntegrityManifest, sha256, type IntegrityEntry } from "@/lib/integrityManifest";
+import { signIntegrityManifest, createIntegrityManifest, sha256, type IntegrityEntry } from "@/lib/integrityManifest";
 
 export const runtime = "nodejs";
 export async function GET(_req: Request, {params}: {params:Promise<{id:string}>}) {
@@ -33,7 +33,7 @@ export async function GET(_req: Request, {params}: {params:Promise<{id:string}>}
       entries.push({document_id:row.id, version_id:row.version, filename:row.filename, version_number:row.versionNumber, size_bytes:bytes.byteLength, sha256:sha256(new Uint8Array(bytes))});
     }
     // Snapshot records are metadata only; never persist document bytes or storage credentials.
-    const result=createIntegrityManifest(id,entries,new Date().toISOString());
+    const result=signIntegrityManifest(createIntegrityManifest(id,entries,new Date().toISOString()),process.env.AGD_MANIFEST_SIGNING_KEY);
     // Reconfirm project ownership immediately before recording the export.
     const current=await checkProjectAccess(id,userId,userEmail);
     if(!current.ok||!current.isOwner) return NextResponse.json({detail:"Project not found"},{status:404});

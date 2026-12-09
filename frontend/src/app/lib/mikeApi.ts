@@ -29,6 +29,7 @@ interface ServerMessage {
     created_at: string;
 }
 interface ServerChatDetailOut {
+    generation?: string | null;
     chat: MikeChat;
     messages: ServerMessage[];
 }
@@ -469,7 +470,7 @@ export async function getChat(chatId: string): Promise<MikeChatDetailOut> {
             events,
         };
     });
-    return { chat: raw.chat, messages };
+    return { chat: raw.chat, messages, generation: raw.generation };
 }
 
 export async function renameChat(chatId: string, title: string): Promise<void> {
@@ -516,7 +517,7 @@ export async function streamChat(payload: {
             Accept: "text/event-stream",
             ...authHeaders,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, request_id: crypto.randomUUID() }),
         signal,
     });
 }
@@ -546,7 +547,7 @@ export async function streamProjectChat(payload: {
             Accept: "text/event-stream",
             ...authHeaders,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, request_id: crypto.randomUUID() }),
         signal,
     });
 }

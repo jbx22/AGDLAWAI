@@ -34,5 +34,17 @@ try {
   assert.equal((await sql`update contract_review_jobs set stage=2 where id=${job.id} and lease_token='00000000-0000-4000-8000-000000000003' and status='running' returning id`).length,0);
   await assert.rejects(()=>sql`update contract_review_jobs set stage=4 where id=${job.id}`,e=>e.code==="23514");
   console.log("Queue persistence, unique requests, owner predicates and cancelled lease fencing verified.");
+  const [chat] = await sql`insert into chats(user_id,title) values(${owner.id},'synthetic') returning id`;
+  const [turn] = await sql`insert into chat_messages(chat_id,role,generation_state,request_id)
+    values(${chat.id},'assistant','running',gen_random_uuid()) returning id,request_id`;
+  await assert.rejects(()=>sql`insert into chat_messages(chat_id,role,generation_state) values(${chat.id},'assistant','running')`,e=>e.code==="23505");
+  assert.equal((await sql`delete from chats where id=${chat.id} and user_id=${other.id} returning id`).length,0);
+  assert.equal((await sql`select id from chat_messages where id=${turn.id}`).length,1);
+  await sql`update chat_messages set generation_state='interrupted' where id=${turn.id}`;
+  assert.equal((await sql`update chat_messages set generation_state='completed' where id=${turn.id} and generation_state='running' returning id`).length,0);
+  await assert.rejects(()=>sql`insert into chat_messages(chat_id,role,request_id) values(${chat.id},'assistant',${turn.request_id})`,e=>e.code==="23505");
+  await sql`delete from chats where id=${chat.id} and user_id=${owner.id}`;
+  assert.equal((await sql`select id from chat_messages where id=${turn.id}`).length,0);
+  console.log("Chat isolation, checkpoint fencing and cascading deletion verified.");
   console.log("Applied",files.length,"tracked SQL migrations; schema and foreign keys verified.");
 }finally{await sql.end();}
