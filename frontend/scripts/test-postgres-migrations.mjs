@@ -11,7 +11,7 @@ try {
     for(const file of files){for(const stmt of (await readFile(new URL(file,dir),"utf8")).split("--> statement-breakpoint"))if(stmt.trim())await tx.unsafe(stmt);}
   });
   const tables=await sql`select table_name from information_schema.tables where table_schema='public'`;
-  for(const name of ["users","user_profiles","document_versions","contract_playbooks","contract_reminders","project_integrity_exports"])assert.ok(tables.some(t=>t.table_name===name),name);
+  for(const name of ["users","user_profiles","document_versions","contract_playbooks","contract_reminders","project_integrity_exports","contract_review_jobs"])assert.ok(tables.some(t=>t.table_name===name),name);
   const cols=await sql`select column_name from information_schema.columns where table_name='user_profiles'`;
   assert.ok(cols.some(c=>c.column_name==="monthly_ai_limit"));
   const [constraint]=await sql`select count(*)::int as count from pg_constraint where conrelid='project_integrity_exports'::regclass and contype='f'`;

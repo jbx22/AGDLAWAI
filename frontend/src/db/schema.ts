@@ -512,3 +512,13 @@ export const projectIntegrityExports = pgTable("project_integrity_exports", {
   document_count: integer("document_count").notNull(),
   created_at: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
 }, table=>[index("project_integrity_exports_project_idx").on(table.project_id,table.created_at)]);
+
+export const contractReviewJobs = pgTable("contract_review_jobs", {
+ id: uuid("id").primaryKey().defaultRandom(), user_id: uuid("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
+ request_id: uuid("request_id").notNull(), title:text("title").notNull(), excerpt:text("excerpt").notNull(),
+ party:text("party").notNull(), jurisdiction:text("jurisdiction").notNull(), status:text("status").notNull().default("queued"),
+ stage:integer("stage").notNull().default(0), results:jsonb("results").notNull().default("[]"),
+ lease_token:uuid("lease_token"), lease_until:timestamp("lease_until",{withTimezone:true}),
+ error_code:text("error_code"), created_at:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+ updated_at:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
+},t=>[uniqueIndex("contract_review_jobs_request_idx").on(t.user_id,t.request_id),index("contract_review_jobs_queue_idx").on(t.status,t.created_at)]);

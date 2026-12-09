@@ -80,12 +80,27 @@ async function deliverReminders() {
   }
 }
 
+let processing = false;
+async function processReviewJobs() {
+  if(processing || process.env.AGD_BACKGROUND_REVIEW_ENABLED !== "true") return;
+  processing = true;
+  try {
+    const response = await fetch("http://127.0.0.1:3000/api/internal/review-worker", {
+      method:"POST",headers:{Authorization:"Bearer "+process.env.AGD_REVIEW_WORKER_SECRET},
+      signal:AbortSignal.timeout(280000),
+    });
+    if(!response.ok) console.warn("Review worker unavailable",response.status);
+  } catch { console.warn("Review worker invocation interrupted"); }
+  finally { processing=false; }
+}
+const reviewScheduler=setInterval(()=>void processReviewJobs(),15000).unref();
 const scheduler = setInterval(() => void deliverReminders(), 60000).unref();
 void deliverReminders();
 const web = spawn(process.execPath, ["server.js"], { env: process.env, stdio: "inherit" });
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => web.kill(signal));
 web.on("exit", async code => {
   clearInterval(scheduler);
+  clearInterval(reviewScheduler);
   await sql.end({ timeout: 5 });
   process.exitCode = code ?? 0;
 });
