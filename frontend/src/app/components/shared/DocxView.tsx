@@ -147,7 +147,7 @@ async function tagWIdsOnRenderedDom(
         const session = await getSession();
         const token = btoa(JSON.stringify({ userId: session?.user?.id, email: session?.user?.email }));
         const apiBase =
-            process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001";
+            process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
         const qs = versionId
             ? `?version_id=${encodeURIComponent(versionId)}`
             : "";

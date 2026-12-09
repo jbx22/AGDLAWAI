@@ -243,7 +243,7 @@ export function EditCard({
             const session = await getSession();
             const token = btoa(JSON.stringify({ userId: session?.user?.id, email: session?.user?.email }));
             const apiBase =
-                process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001";
+                process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
             const resp = await fetch(
                 `${apiBase}/single-documents/${annotation.document_id}/edits/${annotation.edit_id}/${verb}`,
                 {

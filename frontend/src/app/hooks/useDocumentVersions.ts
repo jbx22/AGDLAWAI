@@ -56,7 +56,7 @@ export function useDocumentVersions(
                 const token = btoa(JSON.stringify({ userId: session?.user?.id, email: session?.user?.email }));
                 const apiBase =
                     process.env.NEXT_PUBLIC_API_BASE_URL ??
-                    "http://localhost:3001";
+                    "/api";
                 const resp = await fetch(
                     `${apiBase}/single-documents/${documentId}/versions`,
                     {

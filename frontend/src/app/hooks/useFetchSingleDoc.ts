@@ -43,7 +43,7 @@ export function useFetchSingleDoc(
 
                 const apiBase =
                     process.env.NEXT_PUBLIC_API_BASE_URL ??
-                    "http://localhost:3001";
+                    "/api";
                 const qs = versionId
                     ? `?version_id=${encodeURIComponent(versionId)}`
                     : "";
