@@ -66,18 +66,28 @@ export async function exerciseUI(origin,cookies,projectId) {
         assert.deepEqual(errors,[]);
         await context.route("https://wg3.wasfai.com/**",route=>route.fulfill({contentType:"text/html",body:`
           <script>
-            const nonce=location.hash.slice("#agd-import=".length);
+            const nonce=()=>location.hash.slice("#agd-import=".length);
             const peer="http://127.0.0.1:3411";
             addEventListener("message",event=>{
-              if(event.origin!==peer||event.source!==opener||event.data.nonce!==nonce||event.data.type!=="agd:pdf")return;
-              if(new TextDecoder().decode(event.data.file).startsWith("%PDF-")) opener.postMessage({type:"wg3:received",nonce},peer);
+              if(event.origin!==peer||event.source!==opener||event.data.nonce!==nonce()||event.data.type!=="agd:pdf")return;
+              if(new TextDecoder().decode(event.data.file).startsWith("%PDF-")) opener.postMessage({type:"wg3:received",nonce:nonce()},peer);
             });
-            opener.postMessage({type:"wg3:ready",nonce},peer);
+            const ready=()=>{if(opener&&nonce())opener.postMessage({type:"wg3:ready",nonce:nonce()},peer)};
+            addEventListener("load",ready);setInterval(ready,250);
           </script>`}));
+        const hydrated=page.waitForResponse(r=>r.url()===origin+"/api/billing/trial");
         await page.goto(origin+"/legal-resources");
+        await hydrated;
+        const popupReady=page.waitForEvent("popup",{timeout:15000});
         await page.locator("#wg3-pdf").setInputFiles({name:"synthetic.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 test fixture")});
         await page.getByRole("button",{name:"نقل الملف إلى وقّع"}).click();
-        await page.getByText("استلم وقّع الملف.",{exact:false}).waitFor();
+        const popup=await popupReady;
+        try { await page.getByRole("status").filter({hasText:"استلم وقّع الملف"}).waitFor({timeout:22000}); }
+        catch {
+            const message=await page.locator("section[aria-labelledby=wg3-handoff] [role=status]").textContent({timeout:2000}).catch(()=>"No handoff status");
+            const popupState=await popup.evaluate(()=>({hasOpener:Boolean(opener),hasNonce:location.hash.startsWith("#agd-import="),origin:location.origin})).catch(()=>({closed:true}));
+            throw Error("WG3 handoff check: "+message+" "+JSON.stringify(popupState));
+        }
         console.log("WG3 handoff verified with an isolated recipient fixture.");
         console.log("Chromium verified Arabic layout, tracked-change guards with a simulated Word host, and confirmed Google Picker import using simulated Google services.");
     } finally {await browser.close();}
