@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
-export { serverQueries as supabase } from "./queries";
+export { serverQueries } from "./queries";
 
 // ---------------------------------------------------------------------------
 // Shared PostgreSQL client
@@ -28,7 +28,7 @@ export function getDrizzleDb() {
 }
 
 /**
- * Legacy Drizzle db — used by routes not yet migrated to Supabase.
+ * Shared Drizzle database client.
  */
 export const db = new Proxy({} as ReturnType<typeof drizzle>, {
   get(_target, prop) {

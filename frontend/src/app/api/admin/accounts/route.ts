@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { createAccount } from "@/lib/accounts";
 import { validPassword } from "@/lib/accountPasswords";
 import { adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
@@ -11,7 +11,7 @@ export async function GET() {
   try {
     await requireSuperAdmin();
     // Fetch all admin profiles
-    const { data: profiles } = await supabase
+    const { data: profiles } = await serverQueries
       .from("user_profiles")
       .select("user_id, role, account_status, suspension_reason, updated_at")
       .in("role", ["admin", "super_admin"])
@@ -19,7 +19,7 @@ export async function GET() {
 
     const userIds = (profiles ?? []).map((p) => p.user_id);
     const { data: userData } = userIds.length
-      ? await supabase.from("users").select("id, email, display_name").in("id", userIds)
+      ? await serverQueries.from("users").select("id, email, display_name").in("id", userIds)
       : { data: [] as any[] };
 
     const usersById: Record<string, any> = {};

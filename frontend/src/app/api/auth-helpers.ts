@@ -1,11 +1,11 @@
 /**
- * Next.js API route auth helpers — Supabase-backed.
+ * Next.js API route auth helpers — PostgreSQL-backed.
  *
- * Uses Auth.js / NextAuth v5 JWT verification and Supabase for profile checks.
+ * Uses Auth.js / NextAuth v5 JWT verification and PostgreSQL for profile checks.
  */
 
 import { auth } from "@/lib/auth";
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { HttpError, jsonHttpError } from "@/lib/http-error";
 
 export interface AuthUser {
@@ -23,7 +23,7 @@ export async function requireAuth(): Promise<AuthUser> {
     throw jsonHttpError("Unauthorized", 401);
   }
 
-  const { data: profile, error } = await supabase
+  const { data: profile, error } = await serverQueries
     .from("user_profiles")
     .select("account_status")
     .eq("user_id", session.user.id as string)

@@ -1,6 +1,6 @@
-import type { createServerSupabase } from "./supabase";
+import type { createServerQueries } from "./postgresQueries";
 
-type Supa = ReturnType<typeof createServerSupabase>;
+type Supa = ReturnType<typeof createServerQueries>;
 
 interface DocRow {
     id: string;

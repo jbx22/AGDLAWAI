@@ -1,11 +1,11 @@
 /**
- * Admin helpers — Supabase-backed.
+ * Admin helpers — PostgreSQL-backed.
  *
- * Replaces the old Drizzle admin utilities with real Supabase REST queries
+ * Replaces the old Drizzle admin utilities with direct PostgreSQL queries
  * using the service_role client from @/db.
  */
 
-import { supabase } from "@/db";
+import { serverQueries } from "@/db";
 import { auth } from "@/lib/auth";
 import { jsonHttpError } from "@/lib/http-error";
 
@@ -54,7 +54,7 @@ export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
   const email = ((session?.user?.email as string | undefined) ?? "").toLowerCase();
   if (!userId || !email) return null;
 
-  const { data: profile, error: profileError } = await supabase
+  const { data: profile, error: profileError } = await serverQueries
     .from("user_profiles")
     .select("role, account_status")
     .eq("user_id", userId)
@@ -66,7 +66,7 @@ export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
     return null;
   }
 
-  const { data: verified } = await supabase.from("users").select("email_verified_at").eq("id", userId).maybeSingle();
+  const { data: verified } = await serverQueries.from("users").select("email_verified_at").eq("id", userId).maybeSingle();
   const envRole = verified?.email_verified_at ? envRoleForEmail(email) : null;
   const profileRole = profile?.role as AdminRole | undefined;
   const role =
@@ -100,7 +100,7 @@ export async function ensureProfile(
   userId: string,
   defaults?: Record<string, unknown>
 ) {
-  const { data: existing } = await supabase
+  const { data: existing } = await serverQueries
     .from("user_profiles")
     .select("user_id")
     .eq("user_id", userId)
@@ -108,7 +108,7 @@ export async function ensureProfile(
 
   if (existing) return;
 
-  await supabase.from("user_profiles").insert({
+  await serverQueries.from("user_profiles").insert({
     user_id: userId,
     tabular_model: "gpt-5.6-luna",
     ...defaults,
@@ -124,7 +124,7 @@ export async function writeAdminLog(input: {
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;
 }) {
-  await supabase.from("admin_audit_logs").insert({
+  await serverQueries.from("admin_audit_logs").insert({
     actor_user_id: input.actor.userId,
     actor_email: input.actor.email,
     action: input.action,
@@ -138,7 +138,7 @@ export async function writeAdminLog(input: {
 
 export async function getUsersByIds(userIds: string[]) {
   if (userIds.length === 0) return [];
-  const { data } = await supabase
+  const { data } = await serverQueries
     .from("users")
     .select("id, email, display_name")
     .in("id", userIds);
