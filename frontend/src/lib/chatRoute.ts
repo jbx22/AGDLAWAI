@@ -91,7 +91,7 @@ export async function canAccessProject(
     : [];
   return shared
     .map(String)
-    .map((email) => email.toLowerCase())
+    .map((email: string) => email.toLowerCase())
     .includes(authUser.userEmail);
 }
 
@@ -240,12 +240,14 @@ export async function streamAssistantChat(
   const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
   if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
 
+  if (!chatId) return NextResponse.json({ detail: "Chat could not be initialized" }, { status: 500 });
+  const activeChatId = chatId;
   const lastUser = [...messages]
     .reverse()
     .find((message) => message.role === "user");
   if (lastUser) {
     await supabase.from("chat_messages").insert({
-      chat_id: chatId,
+      chat_id: activeChatId,
       role: "user",
       content: lastUser.content,
       files: lastUser.files ?? null,
@@ -321,7 +323,7 @@ export async function streamAssistantChat(
           await supabase
             .from("chats")
             .update({ title: lastUser.content.slice(0, 120) })
-            .eq("id", chatId);
+            .eq("id", activeChatId);
         }
       } catch (err) {
         console.error("POST /api/chat stream error:", err);
