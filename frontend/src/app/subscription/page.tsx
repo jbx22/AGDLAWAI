@@ -9,7 +9,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 const arPayment: Record<string, string> = {
   login_required: "سجل الدخول أو أنشئ حساباً قبل اختيار الباقة حتى نربط الاشتراك بحسابك.",
-  moyasar_not_configured: "بوابة الدفع غير مفعلة بعد. أضف مفتاح Moyasar السري في إعدادات الإنتاج لتفعيل الدفع.",
+  moyasar_not_configured: "بوابة الدفع غير مفعلة بعد. يرجى التواصل مع الدعم.",
   moyasar_error: "تعذر إنشاء فاتورة الدفع. حاول مرة أخرى أو تواصل مع الدعم.",
   invalid_plan: "الباقة المحددة غير صحيحة. اختر إحدى الباقات المعروضة.",
   success: "تم استلام الدفع. سيتم تحديث باقتك تلقائياً عند تأكيد Moyasar للعملية.",
@@ -18,7 +18,7 @@ const arPayment: Record<string, string> = {
 
 const enPayment: Record<string, string> = {
   login_required: "Sign in or create an account before selecting a plan so we can link the subscription to your account.",
-  moyasar_not_configured: "Payment gateway is not configured yet. Add your Moyasar secret key in production settings to enable payment.",
+  moyasar_not_configured: "Payment gateway is not configured yet. Please contact support.",
   moyasar_error: "Failed to create payment invoice. Try again or contact support.",
   invalid_plan: "The selected plan is invalid. Choose one of the available plans.",
   success: "Payment received. Your plan will be updated automatically once Moyasar confirms the transaction.",
@@ -30,7 +30,7 @@ const content = {
     dir: "rtl",
     title: "باقات الاشتراك",
     subtitle: "اختر الباقة المناسبة لاحتياجاتك القانونية والذكاء الاصطناعي",
-    currentPlan: (tier: string) => `باقتك الحالية: ${tier}. استخدام الذكاء الاصطناعي متاح للعضوية المدفوعة فقط، ويعمل داخل AGD LAW AI عبر DeepSeek V4 Flash.`,
+    currentPlan: (tier: string) => `باقتك الحالية: ${tier}. تختلف حدود استخدام الذكاء الاصطناعي بحسب الباقة.`,
     currentBadge: "الباقة الحالية",
     subscribe: "اشترك الآن",
     redirecting: "جارٍ التحويل إلى Moyasar",
@@ -43,7 +43,7 @@ const content = {
         price: "مجاني",
         cadence: "",
         features: [
-          "5 تحليلات عقود شهرياً",
+          "5 طلبات ذكاء اصطناعي شهرياً",
           "شروح مبسطة للعقود بالذكاء الاصطناعي",
           "تلخيص عقود عربي ↔ إنجليزي",
           "مراجعة أساسية لعقود NDA",
@@ -55,10 +55,10 @@ const content = {
         id: "business" as BillingPlanId,
         name: "الأعمال",
         audience: "للشركات الناشئة والمتاجر والوكالات والمستشارين",
-        price: "$29",
+        price: "110 ر.س",
         cadence: "شهرياً",
         features: [
-          "100 تحليل عقد شهرياً",
+          "100 طلب ذكاء اصطناعي شهرياً",
           "إنشاء العقود بالذكاء الاصطناعي",
           "كشف المخاطر القانونية",
           "دعم العقود العربية والإنجليزية",
@@ -72,7 +72,7 @@ const content = {
         id: "founder_pro" as BillingPlanId,
         name: "المؤسس الاحترافية",
         audience: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
-        price: "$99",
+        price: "370 ر.س",
         cadence: "شهرياً",
         features: [
           "تحليل غير محدود للعقود",
@@ -110,7 +110,7 @@ const content = {
     dir: "ltr",
     title: "Subscription Tiers",
     subtitle: "Choose the plan that fits your legal and AI needs",
-    currentPlan: (tier: string) => `Your current plan: ${tier}. AI usage is available for paid memberships and works inside AGD LAW AI via DeepSeek V4 Flash.`,
+    currentPlan: (tier: string) => `Your current plan: ${tier}. AI usage limits depend on your plan.`,
     currentBadge: "Current Plan",
     subscribe: "Subscribe Now",
     redirecting: "Redirecting to Moyasar",
@@ -123,7 +123,7 @@ const content = {
         price: "Free",
         cadence: "",
         features: [
-          "5 contract analyses/month",
+          "5 AI requests/month",
           "Basic AI explanations",
           "Arabic ↔ English contract summaries",
           "Basic NDA review",
@@ -135,10 +135,10 @@ const content = {
         id: "business" as BillingPlanId,
         name: "Business",
         audience: "For startups, consultants, ecommerce, and agencies",
-        price: "$29",
+        price: "SAR 110",
         cadence: "/month",
         features: [
-          "100 contract analyses/month",
+          "100 AI requests/month",
           "AI contract drafting",
           "Risk detection",
           "Arabic + English contracts",
@@ -152,7 +152,7 @@ const content = {
         id: "founder_pro" as BillingPlanId,
         name: "Founder Pro",
         audience: "For founders, SMEs, and cross-border businesses",
-        price: "$99",
+        price: "SAR 370",
         cadence: "/month",
         features: [
           "Unlimited analyses",
@@ -227,6 +227,11 @@ export default function SubscriptionPage() {
       return;
     }
 
+    if (planId === "explorer") {
+      router.push("/assistant");
+      return;
+    }
+
     if (planId === "enterprise") {
       router.push(locale === "en" ? "/en/contact" : "/contact");
       return;
@@ -272,7 +277,7 @@ export default function SubscriptionPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {orderedPlans.map((plan) => {
           const def = BILLING_PLANS[plan.id];
           const isCurrent = currentTier.toLowerCase() === def.tier.toLowerCase();
