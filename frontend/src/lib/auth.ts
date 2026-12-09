@@ -7,7 +7,7 @@
 
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseAuthClient } from "./supabaseAuth";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -22,11 +22,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const email = (credentials.email as string).toLowerCase();
         const password = credentials.password as string;
 
-        // Use the anon key for auth (sign-in is a public endpoint)
-        const anonClient = createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-        );
+        const anonClient = createSupabaseAuthClient();
+        if (!anonClient) return null;
 
         const { data, error } = await anonClient.auth.signInWithPassword({
           email,

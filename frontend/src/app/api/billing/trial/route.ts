@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseAuthClient } from "@/lib/supabaseAuth";
 import { requireAuth } from "@/app/api/auth-helpers";
 import { errorToResponse } from "@/lib/http-error";
 import { db } from "@/db";
@@ -16,16 +16,14 @@ export async function POST(req: NextRequest) {
     if (process.env.AGD_VERIFIED_TRIAL_ENABLED !== "true") {
       return NextResponse.json({ detail: "Verified trial is not enabled." }, { status: 503 });
     }
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !key) return NextResponse.json({ detail: "Verification unavailable." }, { status: 503 });
+    const client = createSupabaseAuthClient();
+    if (!client) return NextResponse.json({ detail: "Verification unavailable." }, { status: 503 });
     const [profile] = await db.select({ tier: userProfiles.tier, status: userProfiles.account_status })
       .from(userProfiles).where(eq(userProfiles.user_id, user.userId)).limit(1);
     if (!profile || profile.status !== "active" || profile.tier !== "Free") {
       return NextResponse.json({ detail: "Trial is available only to eligible Free accounts." }, { status: 409 });
     }
     const input = await req.json();
-    const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     if (input.action === "send") {
       const { error } = await client.auth.signInWithOtp({ email: user.userEmail, options: { shouldCreateUser: false } });
       if (error) return NextResponse.json({ detail: "Unable to send code. Please try later." }, { status: 429 });

@@ -236,7 +236,7 @@ export async function streamAssistantChat(
     chatTitle = created.title;
   }
 
-  const apiKeys = await getPersonalApiKeys(authUser.userId, createServerSupabase());
+  const apiKeys = await getPersonalApiKeys(authUser.userId);
   const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
   if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
 

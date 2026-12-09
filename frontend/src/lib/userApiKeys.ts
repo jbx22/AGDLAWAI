@@ -1,8 +1,9 @@
 import crypto from "crypto";
-import { createServerSupabase } from "./supabase";
+import { db } from "@/db";
+import { userApiKeys } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
 import type { UserApiKeys } from "./llm";
 
-type Db = ReturnType<typeof createServerSupabase>;
 export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek";
 export type ApiKeySource = "user" | "env" | null;
 export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
@@ -33,7 +34,7 @@ export function hasEnvApiKey(provider: ApiKeyProvider): boolean {
 }
 
 function encryptionKey(): Buffer {
-    const secret = process.env.USER_API_KEYS_ENCRYPTION_SECRET;
+    const secret = process.env.USER_API_KEYS_ENCRYPTION_SECRET || process.env.API_KEY_ENCRYPTION_KEY || process.env.AUTH_SECRET;
     if (!secret) {
         throw new Error("USER_API_KEYS_ENCRYPTION_SECRET is not configured");
     }
@@ -55,23 +56,23 @@ function encrypt(value: string): Omit<EncryptedKeyRow, "provider"> {
 }
 
 function decrypt(row: EncryptedKeyRow): string | null {
+    const legacy = /^[0-9a-f]{32}$/i.test(row.iv);
+    const encoding = legacy ? "hex" : "base64";
     try {
-        const decipher = crypto.createDecipheriv(
-            "aes-256-gcm",
-            encryptionKey(),
-            Buffer.from(row.iv, "base64"),
-        );
-        decipher.setAuthTag(Buffer.from(row.auth_tag, "base64"));
-        const decrypted = Buffer.concat([
-            decipher.update(Buffer.from(row.encrypted_key, "base64")),
+        // Earlier account settings stored a 16-byte hexadecimal IV and used the
+        // first 32 bytes of the configured encryption or authentication secret.
+        const secret = process.env.API_KEY_ENCRYPTION_KEY || process.env.AUTH_SECRET;
+        const key = legacy
+            ? Buffer.from((secret || "jbl-biz-law-fallback-encryption-key-32c").slice(0, 32), "utf8")
+            : encryptionKey();
+        const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(row.iv, encoding));
+        decipher.setAuthTag(Buffer.from(row.auth_tag, encoding));
+        return Buffer.concat([
+            decipher.update(Buffer.from(row.encrypted_key, encoding)),
             decipher.final(),
-        ]);
-        return decrypted.toString("utf8");
-    } catch (err) {
-        console.error("[user-api-keys] failed to decrypt stored key", {
-            provider: row.provider,
-            error: err instanceof Error ? err.message : String(err),
-        });
+        ]).toString("utf8");
+    } catch {
+        console.error("[user-api-keys] unable to read stored key", { provider: row.provider });
         return null;
     }
 }
@@ -84,108 +85,52 @@ export function normalizeApiKeyProvider(value: string): ApiKeyProvider | null {
     return isProvider(value) ? value : null;
 }
 
-export async function getUserApiKeyStatus(
-    userId: string,
-    db: Db = createServerSupabase(),
-): Promise<ApiKeyStatus> {
-    const status: ApiKeyStatus = {
-        deepseek: false,
-        claude: false,
-        gemini: false,
-        openai: false,
-        sources: {
-            deepseek: null,
-            claude: null,
-            gemini: null,
-            openai: null,
-        },
-    };
-
+export async function getUserApiKeyStatus(userId: string): Promise<ApiKeyStatus> {
+    const personal = await getPersonalApiKeys(userId);
+    const sources = {} as ApiKeyStatus["sources"];
+    const configured = {} as Record<ApiKeyProvider, boolean>;
     for (const provider of PROVIDERS) {
-        if (hasEnvApiKey(provider)) {
-            status[provider] = true;
-            status.sources[provider] = "env";
-        }
+        sources[provider] = personal[provider] ? "user" : hasEnvApiKey(provider) ? "env" : null;
+        configured[provider] = sources[provider] !== null;
     }
-
-    const { data, error } = await db
-        .from("user_api_keys")
-        .select("provider")
-        .eq("user_id", userId);
-    if (error) throw error;
-
-    for (const row of data ?? []) {
-        const provider = normalizeApiKeyProvider(String(row.provider));
-        if (provider) {
-            status[provider] = true;
-            status.sources[provider] = "user";
-        }
-    }
-
-    return status;
+    return { ...configured, sources };
 }
 
-export async function getPersonalApiKeys(
-    userId: string,
-    db: Db = createServerSupabase(),
-): Promise<UserApiKeys> {
-    const apiKeys: UserApiKeys = {
-        deepseek: null,
-        claude: null,
-        gemini: null,
-        openai: null,
-    };
+export async function getPersonalApiKeys(userId: string): Promise<UserApiKeys> {
+    const keys: UserApiKeys = { deepseek: null, claude: null, gemini: null, openai: null };
+    const rows = await db.select({
+        provider: userApiKeys.provider,
+        encrypted_key: userApiKeys.encrypted_key,
+        iv: userApiKeys.iv,
+        auth_tag: userApiKeys.auth_tag,
+    }).from(userApiKeys).where(eq(userApiKeys.user_id, userId));
 
-    const { data, error } = await db
-        .from("user_api_keys")
-        .select("provider, encrypted_key, iv, auth_tag")
-        .eq("user_id", userId);
-    if (error) throw error;
-
-    for (const row of (data ?? []) as EncryptedKeyRow[]) {
+    for (const row of rows) {
         const provider = normalizeApiKeyProvider(row.provider);
-        if (!provider) continue;
-        apiKeys[provider] = decrypt(row);
+        if (provider) keys[provider] = decrypt({ ...row, provider });
     }
-
-    return apiKeys;
+    return keys;
 }
 
-export async function getUserApiKeys(userId: string, db: Db = createServerSupabase()): Promise<UserApiKeys> {
-    const personal = await getPersonalApiKeys(userId, db);
+export async function getUserApiKeys(userId: string): Promise<UserApiKeys> {
+    const personal = await getPersonalApiKeys(userId);
     return {
+        ...personal,
         deepseek: personal.deepseek ?? envApiKey("deepseek"),
         openai: personal.openai ?? envApiKey("openai"),
-        claude: personal.claude,
-        gemini: personal.gemini,
     };
 }
 
-export async function saveUserApiKey(
-    userId: string,
-    provider: ApiKeyProvider,
-    value: string | null,
-    db: Db = createServerSupabase(),
-): Promise<void> {
-    const normalized = value?.trim() || null;
-    if (!normalized) {
-        const { error } = await db
-            .from("user_api_keys")
-            .delete()
-            .eq("user_id", userId)
-            .eq("provider", provider);
-        if (error) throw error;
+export async function saveUserApiKey(userId: string, provider: ApiKeyProvider, value: string | null): Promise<void> {
+    if (!value) {
+        await db.delete(userApiKeys)
+            .where(and(eq(userApiKeys.user_id, userId), eq(userApiKeys.provider, provider)));
         return;
     }
 
-    const { error } = await db.from("user_api_keys").upsert(
-        {
-            user_id: userId,
-            provider,
-            ...encrypt(normalized),
-            updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,provider" },
-    );
-    if (error) throw error;
+    const fields = { ...encrypt(value), updated_at: new Date() };
+    await db.insert(userApiKeys).values({ user_id: userId, provider, ...fields }).onConflictDoUpdate({
+        target: [userApiKeys.user_id, userApiKeys.provider],
+        set: fields,
+    });
 }
