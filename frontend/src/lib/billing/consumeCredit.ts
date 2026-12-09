@@ -18,7 +18,7 @@ export async function reserveChatCredit(userId: string, model: string, keys: Use
             return { ok: false as const, status: 403, detail: "Active account profile required." };
         }
         if (ownKey) return { ok: true as const };
-        const policy = getTierPolicy(profile.tier);
+        const policy = getTierPolicy(profile.tier, profile.monthly_ai_limit);
         if (!policy.deepseek) {
             return { ok: false as const, status: 402, detail: "This plan does not include platform-funded AI." };
         }

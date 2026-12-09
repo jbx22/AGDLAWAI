@@ -44,6 +44,7 @@ interface Props {
     hideWorkflowButton?: boolean;
     onProjectsClick?: () => void;
     projectName?: string;
+    placeholder?: string;
     projectCmNumber?: string | null;
 }
 
@@ -56,6 +57,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
         hideWorkflowButton,
         onProjectsClick,
         projectName,
+        placeholder,
         projectCmNumber,
     }: Props,
     ref,
@@ -153,7 +155,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === "Enter" && !e.shiftKey) {
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             handleSubmit();
         }
@@ -223,7 +225,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
                         <textarea
                             ref={textareaRef}
                             rows={1}
-                            placeholder="Ask a question about your documents..."
+                            placeholder={placeholder ?? "كيف يمكنني مساعدتك في عقدك؟"}
+                            dir="auto"
+                            aria-label={placeholder ?? "كيف يمكنني مساعدتك في عقدك؟"}
                             value={value}
                             onChange={handleChange}
                             onKeyDown={handleKeyDown}

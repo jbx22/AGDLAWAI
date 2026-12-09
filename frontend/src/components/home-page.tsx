@@ -31,7 +31,7 @@ const content = {
         open: "تسجيل الدخول للمنصة",
         nav: ["الهوية", "كيف يعمل", "الرسالة والرؤية", "الأهداف", "الاشتراكات", "تواصل معنا"],
         badge: "منصة ذكاء عقود عربية عابرة للحدود",
-        title: "الذكاء الاصطناعي العربي لقانون الأعمال الدولي",
+        title: "منصة الذكاء الاصطناعي للعقود والأعمال",
         intro:
             "بنية تحتية قانونية ذكية للعالم العربي — تمكّن رواد الأعمال والشركات والمحترفين من صياغة وتحليل وفهم العقود الخليجية والأمريكية والأوروبية بثقة ووضوح أكبر.",
         signup: "ابدأ مجاناً",
@@ -48,7 +48,7 @@ const content = {
                 "نظّم المستندات والمشاريع ومسارات المراجعة داخل منصة واحدة مصممة للشركات ورواد الأعمال والمتخصصين.",
             ],
             [
-                "مساعد قانوني بالذكاء الاصطناعي",
+                "مساعد ذكي للمستندات والعقود",
                 "اسأل عن عقودك الخليجية والأمريكية والأوروبية واحصل على تحليل وصياغة مدعومة بالذكاء الاصطناعي.",
             ],
         ],
@@ -91,7 +91,7 @@ const content = {
         open: "Log in to app",
         nav: ["Identity", "How it works", "Mission & vision", "Goals", "Pricing", "Contact"],
         badge: "Cross-border Arabic business contract intelligence",
-        title: "Arabic AI for International Business Law",
+        title: "Arabic AI for Contracts and Business",
         intro:
             "AI legal infrastructure built for the Arabic world — empowering founders, businesses, and professionals to draft, analyze, and understand US, EU, and GCC contracts with confidence.",
         signup: "Start Free",
@@ -108,7 +108,7 @@ const content = {
                 "Organize contracts, projects, reviews, and repeatable workflows in one workspace built for Arabic-speaking businesses.",
             ],
             [
-                "AI Legal Assistant",
+                "AI Contract Assistant",
                 "Ask questions across GCC, US, and European agreements and get AI-powered contract analysis and drafting support.",
             ],
         ],
@@ -159,7 +159,7 @@ const plans = {
                 "تلخيص عقود عربي ↔ إنجليزي",
                 "مراجعة أساسية لعقود NDA",
                 "رفع PDF و DOCX",
-                "تصدير بعلامة مائية",
+                "تصدير المستندات المتاح حسب الأداة",
             ],
         },
         {
@@ -171,11 +171,11 @@ const plans = {
             features: [
                 "100 طلب ذكاء اصطناعي شهرياً",
                 "إنشاء العقود بالذكاء الاصطناعي",
-                "كشف المخاطر القانونية",
+                "تحديد المخاطر المحتملة",
                 "دعم العقود العربية والإنجليزية",
                 "دعم العقود الأمريكية والأوروبية والخليجية",
                 "اقتراحات إعادة الصياغة",
-                "تصدير احترافي للعقود",
+                "تصدير المسودات المتاح حسب الأداة",
                 "دعم فني عبر البريد الإلكتروني",
             ],
         },
@@ -186,8 +186,8 @@ const plans = {
             cadence: "شهرياً",
             body: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
             features: [
-                "تحليل غير محدود للعقود",
-                "ذكاء قانوني متقدم",
+                "500 طلب ذكاء اصطناعي شهرياً للاشتراكات الجديدة",
+                "تحليل متقدم للمستندات",
                 "شرح بند ببند للعقود",
                 "اقتراحات تفاوض ذكية",
                 "مقارنة بين عدة عقود",
@@ -229,7 +229,7 @@ const plans = {
                 "Arabic ↔ English contract summaries",
                 "Basic NDA review",
                 "Upload PDF/DOCX",
-                "Watermarked exports",
+                "Document exports where supported",
             ],
         },
         {
@@ -241,11 +241,11 @@ const plans = {
             features: [
                 "100 AI requests/month",
                 "AI contract drafting",
-                "Risk detection",
+                "Potential risk screening",
                 "Arabic + English contracts",
                 "US/EU/GCC contract support",
                 "AI rewrite suggestions",
-                "Export clean documents",
+                "Draft exports where supported",
                 "Email support",
             ],
         },
@@ -256,8 +256,8 @@ const plans = {
             cadence: "/month",
             body: "For founders, SMEs, and cross-border businesses",
             features: [
-                "Unlimited analyses",
-                "Advanced legal intelligence",
+                "500 AI requests/month for new subscriptions",
+                "Advanced document analysis",
                 "Clause-by-clause explanations",
                 "AI negotiation suggestions",
                 "Multi-document comparison",
@@ -427,6 +427,7 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
+            <section className="mx-auto max-w-7xl px-5 py-4 md:px-8"><p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-slate-700">{locale === "ar" ? "المخرجات مولّدة بالذكاء الاصطناعي لأغراض معلوماتية ومساندة الأعمال، ولا تعد استشارة قانونية أو رأياً قانونياً معتمداً. راجع محامياً مرخصاً قبل اتخاذ قرار جوهري أو توقيع عقد." : "AI-generated information and draft assistance are not professional legal advice or a certified legal opinion. Consult licensed counsel before material decisions or signing."}</p></section>
             <section id="identity" className="mx-auto max-w-7xl px-5 py-16 md:px-8">
                 <p className="text-sm font-bold text-[#8d7330]">{t.identityKicker as string}</p>
                 <h2 className="mt-3 max-w-3xl text-3xl font-extrabold text-[#151827] md:text-4xl">
@@ -562,7 +563,7 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                                     plan={plan}
                                     locale={locale}
                                     label={
-                                        plan.id === "free"
+                                        plan.id === "explorer"
                                             ? (t.freeCta as string)
                                             : (t.choose as string)
                                     }

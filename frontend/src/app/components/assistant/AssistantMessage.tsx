@@ -938,20 +938,20 @@ function MarkdownContent({
                             const idx = parseInt(citMatch[1]);
                             const annotation = citationsList[idx];
                             if (annotation) {
-                                const tooltipText = `${formatCitationPage(annotation)}: "${displayCitationQuote(annotation)}"`;
+                                const verified = annotation.verification === "verified";
+                                const quoteOnly = annotation.verification === "quote_only";
+                                const tooltipText = `${verified ? "تم التحقق من النص والصفحة / Verified quote and page" : quoteOnly ? "تم التحقق من النص فقط / Quote matched; page unverified" : "مرجع غير متحقق / Unverified reference"} — ${formatCitationPage(annotation)}: "${displayCitationQuote(annotation)}"`;
                                 return (
                                     <button
                                         onClick={() => {
-                                            console.log(
-                                                "[AssistantMessage] citation clicked",
-                                                annotation,
-                                            );
+
                                             onCitationClick?.(annotation);
                                         }}
-                                        className="mx-0.5 inline-flex items-center justify-center rounded-full w-4 h-4 text-[10px] font-medium transition-colors align-super bg-gray-100 text-gray-900 hover:bg-gray-200"
+                                        className={`mx-0.5 inline-flex items-center justify-center rounded-full min-w-5 h-5 px-1 text-[10px] font-medium align-super ${verified ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900"}`}
+                                        aria-label={tooltipText}
                                         title={tooltipText}
                                     >
-                                        {idx + 1}
+                                        {idx + 1}{verified ? "✓" : "?"}
                                     </button>
                                 );
                             }

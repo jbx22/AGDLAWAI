@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
         message_credits_used: userProfiles.message_credits_used,
         credits_reset_date: userProfiles.credits_reset_date,
         tier: userProfiles.tier,
+        monthly_ai_limit: userProfiles.monthly_ai_limit,
         role: userProfiles.role,
         account_status: userProfiles.account_status,
         suspension_reason: userProfiles.suspension_reason,
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
           message_credits_used: userProfiles.message_credits_used,
           credits_reset_date: userProfiles.credits_reset_date,
           tier: userProfiles.tier,
+        monthly_ai_limit: userProfiles.monthly_ai_limit,
           role: userProfiles.role,
           account_status: userProfiles.account_status,
           suspension_reason: userProfiles.suspension_reason,
@@ -97,7 +99,7 @@ export async function GET(req: NextRequest) {
         : envRole === "admin" || row.role === "admin"
           ? "admin"
           : "user";
-    const policy = getTierPolicy(tier);
+    const policy = getTierPolicy(tier, row.monthly_ai_limit);
     return NextResponse.json({
       displayName: row.display_name,
       organisation: row.organisation,

@@ -4,7 +4,7 @@ import { adminIp, requireAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
 const STATUSES = new Set(["active", "suspended"]);
-const TIERS = new Set(["Free", "Professional", "Business", "Enterprise"]);
+const TIERS = new Set(["Free", "Explorer", "Business", "Founder Pro", "Enterprise"]);
 
 export async function PATCH(
   req: NextRequest,
@@ -31,7 +31,7 @@ export async function PATCH(
 
     const { data: targetProfile } = await serverQueries
       .from("user_profiles")
-      .select("user_id, role")
+      .select("user_id, role, tier")
       .eq("user_id", userId)
       .maybeSingle();
 
@@ -84,6 +84,7 @@ export async function PATCH(
         );
       }
       update.tier = tier;
+      if (tier !== targetProfile?.tier) update.monthly_ai_limit = tier === "Founder Pro" ? 500 : null;
     }
     if ("messageCreditsUsed" in body) {
       const credits = Number(body.messageCreditsUsed);
