@@ -1,6 +1,6 @@
 # AGD LAW AI upgrade — release acceptance
 ## Current scope
-- Keep the existing Next.js, Supabase and R2 infrastructure; Arabic default, English supported.
+- Keep the existing Next.js, PostgreSQL and R2 infrastructure; Arabic default, English supported.
 - Eight assistant quick-start tools use the existing chat and document pipeline; they are not eight independent engines.
 - Risk screening uses likelihood x impact x 4 (1–5 inputs), maximum material score, source clauses, rationale and unknowns. Human review remains required.
 - Existing price points remain SAR 110 and SAR 370. Do not retroactively reduce paid entitlements.
