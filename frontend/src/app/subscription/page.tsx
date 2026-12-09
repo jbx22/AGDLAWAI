@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { BILLING_PLANS, type BillingPlanId } from "@/lib/billing/plans";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 const arPayment: Record<string, string> = {
@@ -195,6 +195,13 @@ export default function SubscriptionPage() {
   const { profile } = useUserProfile();
   const [loading, setLoading] = useState<string | null>(null);
   const currentTier = profile?.tier || "Free";
+  const [billing, setBilling] = useState<{ currentPeriodEnd: string | null; status: string } | null>(null);
+  useEffect(() => {
+    if (!isAuthenticated) { setBilling(null); return; }
+    const abort = new AbortController();
+    fetch("/api/billing/status", {cache: "no-store", signal: abort.signal}).then(async r => { if (r.ok) setBilling(await r.json()); }).catch(() => {});
+    return () => abort.abort();
+  }, [isAuthenticated]);
   const searchParams =
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search)
@@ -228,7 +235,7 @@ export default function SubscriptionPage() {
     }
 
     if (planId === "explorer") {
-      router.push("/assistant");
+      router.push("/legal-resources");
       return;
     }
 
@@ -271,6 +278,10 @@ export default function SubscriptionPage() {
         </p>
       </div>
 
+      {billing?.currentPeriodEnd && <div className="rounded-lg border bg-white p-4 text-sm">
+        <p>{locale === "ar" ? "تاريخ انتهاء الفترة المدفوعة: " : "Paid term ends: "}{new Date(billing.currentPeriodEnd).toLocaleDateString(locale === "ar" ? "ar-SA" : "en-GB", {calendar:"gregory", timeZone:"Asia/Riyadh"})}</p>
+        <p className="mt-2">{billing.status === "expired" ? (locale === "ar" ? "انتهت الفترة المدفوعة." : "Your paid term has expired.") : (locale === "ar" ? "الفترة المدفوعة سارية." : "Your paid term is active.")} {locale === "ar" ? "التجديد يدوي؛ لا يتم خصم مبالغ تلقائياً." : "Renewal is manual; no automatic charges."}</p>
+      </div>}
       {payment && paymentMsgs[payment] && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           {paymentMsgs[payment]}
@@ -315,7 +326,7 @@ export default function SubscriptionPage() {
                 ))}
               </ul>
               <button
-                disabled={isCurrent || loading === plan.id || authLoading}
+                disabled={(isCurrent && !(billing?.status === "expired" && !isEnterprise && plan.id !== "explorer")) || loading === plan.id || authLoading}
                 onClick={() => handleSubscribe(plan.id)}
                 className={`mt-7 flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 text-sm font-bold transition ${
                   isCurrent
@@ -329,6 +340,8 @@ export default function SubscriptionPage() {
                   <>
                     <Loader2 size={14} className="animate-spin" /> {t.redirecting}
                   </>
+                ) : isCurrent && billing?.status === "expired" && plan.id !== "explorer" && !isEnterprise ? (
+                  locale === "ar" ? "جدد الاشتراك" : "Renew subscription"
                 ) : isCurrent ? (
                   t.currentBadge
                 ) : isEnterprise ? (

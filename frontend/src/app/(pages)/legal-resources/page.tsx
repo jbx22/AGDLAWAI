@@ -1,0 +1,78 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useUserProfile } from "@/contexts/UserProfileContext";
+
+const sources = [
+  { title: "الأنظمة واللوائح السعودية", english: "Saudi laws and regulations", href: "https://my.gov.sa/en/rules", detail: "البوابة الوطنية — فهرس الأنظمة حسب الجهة والموضوع" },
+  { title: "دليل المحامين الممارسين", english: "Ministry of Justice lawyer directory", href: "https://najiz.sa/applications/lawyers/LawyersInquire", detail: "ناجز — البحث عن المحامين والتحقق من الترخيص" },
+  { title: "دليل الهيئة السعودية للمحامين", english: "Saudi Bar Association directory", href: "https://eservice.sba.gov.sa/en/lawyers", detail: "التحقق من بيانات العضوية والترخيص" },
+];
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+export default function LegalResourcesPage() {
+  const { profile } = useUserProfile();
+  const [trialEnabled, setTrialEnabled] = useState(false);
+  const [trialCode, setTrialCode] = useState("");
+  const [trialSent, setTrialSent] = useState(false);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialMessage, setTrialMessage] = useState("");
+  useEffect(() => {
+    fetch("/api/billing/trial", { cache: "no-store" }).then(r => r.json()).then(d => setTrialEnabled(d.enabled === true)).catch(() => {});
+  }, []);
+  async function trial(action: "send" | "verify") {
+    setTrialBusy(true); setTrialMessage("");
+    try {
+      const res = await fetch("/api/billing/trial", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action, code: trialCode}) });
+      if (!res.ok) throw new Error("تعذر التحقق. تحقق من الرمز أو حاول لاحقاً.");
+      if (action === "send") { setTrialSent(true); setTrialMessage("تم إرسال طلب رمز التحقق إلى بريد حسابك."); }
+      else { setTrialEnabled(false); setTrialMessage("تم تفعيل باقة المستكشف. أعد تحميل الصفحة لتحديث الرصيد."); }
+    } catch (e) { setTrialMessage(e instanceof Error ? e.message : "تعذر التحقق."); }
+    finally { setTrialBusy(false); }
+  }
+  const [date, setDate] = useState("");
+  const [lead, setLead] = useState(7);
+  const [saved, setSaved] = useState(false);
+  function exportReminder() {
+    if (!datePattern.test(date)) return;
+    const day = date.replaceAll("-", "");
+    const end = new Date(date + "T00:00:00Z");
+    if (Number.isNaN(end.getTime())) return;
+    end.setUTCDate(end.getUTCDate() + 1);
+    const next = end.toISOString().slice(0, 10).replaceAll("-", "");
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//AGD LAW AI//Contract Reminder//EN","BEGIN:VEVENT",
+      "UID:"+crypto.randomUUID()+"@agdlawai.com","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,
+      "DTEND;VALUE=DATE:"+next,"SUMMARY:Contract deadline / موعد عقد","CLASS:PRIVATE","BEGIN:VALARM",
+      "TRIGGER:-P"+lead+"D","ACTION:DISPLAY","DESCRIPTION:Review contract deadline","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+    const url = URL.createObjectURL(new Blob([ics], {type:"text/calendar;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url; link.download = "agd-contract-deadline.ics"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSaved(true);
+  }
+  return <div dir="rtl" className="h-full overflow-auto bg-[#f7f5ef] p-4 md:p-8">
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header><h1 className="text-2xl font-bold text-[#151827]">المصادر القانونية ومواعيد العقود</h1>
+      <p className="mt-2 text-sm text-gray-600">Legal resources and contract deadlines</p></header>
+      {(trialEnabled && profile?.tier === "Free") && <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تفعيل باقة المستكشف المجانية</h2><p className="mt-2 text-sm">خمسة طلبات ذكاء اصطناعي شهرياً بعد التحقق من بريد حسابك. لا يلزم الدفع.</p>
+        <button type="button" disabled={trialBusy} onClick={()=>trial("send")} className="mt-3 min-h-12 rounded-lg border px-4">إرسال رمز التحقق</button>
+        {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">تفعيل</button></div>}
+      </section>}
+      {trialMessage && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{trialMessage}</p>}
+      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">المصادر الرسمية السعودية</h2>
+        <p className="mt-2 text-sm text-gray-600">تحقق من النص النظامي وتاريخ نفاذه قبل الاعتماد عليه. هذه روابط رسمية وليست قاعدة نصوص قانونية متكاملة.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-[#a38b4b]"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
+      </section>
+      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تذكير بموعد عقد</h2>
+        <p className="mt-2 text-sm text-gray-600">أدخل الموعد الذي تحققت منه. نزّل ملف التقويم واستورده في تقويمك لتفعيل التذكير. لا تُرسل بيانات العقد إلى أي جهة.</p>
+        <label className="mt-4 block text-sm font-medium" htmlFor="deadline">تاريخ الموعد</label>
+        <input id="deadline" type="date" value={date} onChange={e=>{setDate(e.target.value);setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3" />
+        <label className="mt-4 block text-sm font-medium" htmlFor="lead">التذكير قبل الموعد</label>
+        <select id="lead" value={lead} onChange={e=>{setLead(Number(e.target.value));setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3">{[1,3,7,14,30].map(n=><option key={n} value={n}>{n} أيام</option>)}</select>
+        <button type="button" disabled={!datePattern.test(date)} onClick={exportReminder} className="mt-4 min-h-12 w-full rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-40">تنزيل ملف التقويم</button>
+        {saved && <p role="status" className="mt-3 text-sm text-green-700">تم إنشاء ملف التقويم. يجب استيراده والتحقق من التنبيه في تطبيق التقويم.</p>}
+      </section>
+      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
+      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">التوقيع الإلكتروني</h2><p className="mt-2 text-sm text-gray-600">بعد اعتماد النسخة النهائية، انتقل إلى وقّع وارفعها بنفسك.</p><a href="https://wg3.wasfai.com" rel="noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg bg-[#1a1a2e] px-4 text-white">الانتقال إلى وقّع WG3</a></section>
+    </div>
+  </div>
+}

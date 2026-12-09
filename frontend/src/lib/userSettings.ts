@@ -33,7 +33,7 @@ export async function getUserModelSettings(
         .select("tabular_model")
         .eq("user_id", userId)
         .single();
-    const api_keys = await getStoredUserApiKeys(userId, client);
+    const api_keys = await getStoredUserApiKeys(userId);
 
     return {
         title_model: resolveTitleModel(api_keys),
@@ -44,8 +44,6 @@ export async function getUserModelSettings(
 
 export async function getUserApiKeys(
     userId: string,
-    db?: ReturnType<typeof createServerSupabase>,
 ): Promise<UserApiKeys> {
-    const client = db ?? createServerSupabase();
-    return getStoredUserApiKeys(userId, client);
+    return getStoredUserApiKeys(userId);
 }

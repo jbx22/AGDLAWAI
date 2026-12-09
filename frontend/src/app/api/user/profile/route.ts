@@ -6,25 +6,9 @@ import { eq, sql } from "drizzle-orm";
 import { getTierPolicy } from "@/lib/billing/plans";
 import { envRoleForEmail } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
+import { getUserApiKeyStatus } from "@/lib/userApiKeys";
 
-const DEFAULT_TABULAR_MODEL = "gpt-5.6-luna";
-
-function apiKeyStatus() {
-  const hasDeepSeek = !!process.env.DEEPSEEK_API_KEY?.trim();
-  const hasOpenAI = !!process.env.OPENAI_API_KEY?.trim();
-  return {
-    deepseek: hasDeepSeek,
-    claude: false,
-    gemini: false,
-    openai: hasOpenAI,
-    sources: {
-      deepseek: hasDeepSeek ? "env" : null,
-      claude: null,
-      gemini: null,
-      openai: hasOpenAI ? "env" : null,
-    },
-  };
-}
+const DEFAULT_TABULAR_MODEL = "deepseek-v4-flash";
 
 // GET /api/user/profile
 export async function GET(req: NextRequest) {
@@ -103,7 +87,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ detail: "Profile not found" }, { status: 500 });
     }
 
-    const creditsUsed = row.message_credits_used ?? 0;
+    const creditsUsed = new Date(row.credits_reset_date).getTime() <= Date.now() ? 0 : (row.message_credits_used ?? 0);
     const tier = row.tier || "Free";
     const envRole = envRoleForEmail(userEmail);
     const role =
@@ -124,7 +108,7 @@ export async function GET(req: NextRequest) {
       accountStatus: row.account_status || "active",
       suspensionReason: row.suspension_reason,
       tabularModel: row.tabular_model || DEFAULT_TABULAR_MODEL,
-      apiKeyStatus: apiKeyStatus(),
+      apiKeyStatus: await getUserApiKeyStatus(userId),
     });
   } catch (err: any) {
     const response = errorToResponse(err);
