@@ -296,7 +296,7 @@ export async function streamAssistantChat(
         );
         const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
 
-        const { fullText, events } = await runLLMStream({
+        const { fullText, events, citations } = await runLLMStream({
           apiMessages,
           docStore,
           docIndex,
@@ -309,7 +309,7 @@ export async function streamAssistantChat(
           projectId: resolvedProjectId ?? undefined,
         });
 
-        const annotations = extractAnnotations(fullText, docIndex, events);
+        const annotations = extractAnnotations(fullText, docIndex, events, citations);
 
         // Save assistant response
         await serverQueries.from("chat_messages").insert({

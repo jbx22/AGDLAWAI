@@ -490,3 +490,16 @@ export const contractReminders = pgTable("contract_reminders", {
   index("agd_reminders_due_idx").on(table.notify_at, table.sent_at),
   uniqueIndex("agd_reminders_unique").on(table.user_id, table.deadline, table.notify_at),
 ]);
+
+export const contractPlaybooks = pgTable("contract_playbooks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  user_id: uuid("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
+  title: text("title").notNull(),
+  jurisdiction: text("jurisdiction").notNull(),
+  party: text("party").notNull(),
+  preferred: text("preferred").notNull(),
+  unacceptable: text("unacceptable").notNull(),
+  fallback: text("fallback").notNull(),
+  created_at: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+  updated_at: timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
+}, table=>[index("contract_playbooks_user_idx").on(table.user_id)]);

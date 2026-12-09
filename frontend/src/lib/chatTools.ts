@@ -1,4 +1,6 @@
 import path from "path";
+import { verifyDocumentQuote } from "./quoteVerification";
+import { createHash } from "node:crypto";
 import {
     downloadFile,
     generatedDocKey,
@@ -470,9 +472,9 @@ function normalizeCitation(raw: unknown): ParsedCitation | null {
             : Number.isFinite(markerRef)
               ? markerRef
               : null;
-    if (typeof ref !== "number" || typeof c.doc_id !== "string") return null;
+    if (typeof ref !== "number" || !Number.isSafeInteger(ref) || ref < 1 || typeof c.doc_id !== "string") return null;
     const quote = typeof c.quote === "string" ? c.quote : c.text;
-    if (typeof quote !== "string" || !quote) return null;
+    if (typeof quote !== "string" || !quote.trim() || quote.length > 2000) return null;
     let page: number | string;
     if (typeof c.page === "number") {
         page = c.page;
@@ -480,7 +482,7 @@ function normalizeCitation(raw: unknown): ParsedCitation | null {
         page = c.page;
     } else {
         const n = parseInt(String(c.page ?? ""), 10);
-        if (!Number.isFinite(n)) page = 1;
+        if (!Number.isFinite(n)) page = 0;
         else page = n;
     }
     return { ref, doc_id: c.doc_id, page, quote };
@@ -1608,7 +1610,7 @@ async function readDocumentContent(
             );
         }
         console.log(
-            `[read_document] DONE filename="${docInfo.filename}" finalTextLength=${text.length} firstChars=${JSON.stringify(text.slice(0, 120))}`,
+            `[read_document] DONE filename="${docInfo.filename}" finalTextLength=${text.length}`,
         );
         emitDocRead();
         return text;
@@ -2639,7 +2641,7 @@ function parseCitations(text: string): ParsedCitation[] {
     try {
         const raw = JSON.parse(match[1]);
         if (!Array.isArray(raw)) return [];
-        return raw
+        return raw.slice(0, 100)
             .map(normalizeCitation)
             .filter((c): c is ParsedCitation => c !== null);
     } catch {
@@ -2729,7 +2731,7 @@ export async function runLLMStream(params: {
      * generated docs still get persisted, but as standalone documents.
      */
     projectId?: string | null;
-}): Promise<{ fullText: string; events: AssistantEvent[] }> {
+}): Promise<{ fullText: string; events: AssistantEvent[]; citations: unknown[] }> {
     const {
         apiMessages,
         docStore,
@@ -2984,37 +2986,58 @@ export async function runLLMStream(params: {
     flushText();
 
     // Parse and emit citations from <CITATIONS> block
-    const citations = buildCitations
-        ? buildCitations(fullText)
-        : parseCitations(fullText).map((c) => {
-              const docInfo = resolveDoc(c.doc_id, docIndex);
-              return {
-                  ref: c.ref,
-                  doc_id: c.doc_id,
-                  document_id: docInfo?.document_id,
-                  version_id: docInfo?.version_id ?? null,
-                  version_number: docInfo?.version_number ?? null,
-                  filename: docInfo?.filename ?? c.doc_id,
-                  page: c.page,
-                  quote: c.quote,
-              };
-          });
+    const citations = buildCitations ? buildCitations(fullText) : await verifyTurnCitations(fullText, docIndex, docStore);
     write(`data: ${JSON.stringify({ type: "citations", citations })}\n\n`);
     write("data: [DONE]\n\n");
 
-    return { fullText, events };
+    return { fullText, events, citations };
 }
 
 // ---------------------------------------------------------------------------
 // Annotation extraction (for DB save)
 // ---------------------------------------------------------------------------
 
+// Verify only the exact authorized version represented by the turn's document store.
+async function verifyTurnCitations(fullText: string, docIndex: DocIndex, docStore: DocStore): Promise<unknown[]> {
+    const parsed = parseCitations(fullText);
+    const cache = new Map<string, Promise<{text:string; sha256:string; paginated:boolean} | null>>();
+    const seen = new Set<number>();
+    const output: unknown[] = [];
+    for (const citation of parsed) {
+        if (seen.has(citation.ref)) continue;
+        seen.add(citation.ref);
+        const info = Object.hasOwn(docIndex, citation.doc_id) ? docIndex[citation.doc_id] : undefined;
+        const stored = docStore.get(citation.doc_id);
+        if (!info || !stored) continue;
+        if (!cache.has(citation.doc_id)) {
+            if (cache.size >= 12) continue;
+            cache.set(citation.doc_id, (async () => {
+                try {
+                    const bytes = await downloadFile(stored.storage_path);
+                    if (!bytes || bytes.byteLength > 25 * 1024 * 1024) return null;
+                    const paginated = stored.file_type === "pdf";
+                    const text = paginated ? await extractPdfText(bytes) : stored.file_type === "docx" ? await extractDocxBodyText(Buffer.from(bytes)) : "";
+                    if (!text.trim()) return null;
+                    return {text, paginated, sha256:createHash("sha256").update(Buffer.from(bytes)).digest("hex")};
+                } catch { return null; }
+            })());
+        }
+        const source = await cache.get(citation.doc_id);
+        const verification = source ? verifyDocumentQuote(source.text, citation.quote, citation.page, source.paginated) : "unverified";
+        output.push({type:"citation_data", ...citation, document_id:info.document_id, filename:info.filename,
+            version_id:info.version_id ?? null, version_number:info.version_number ?? null,
+            verification, source_sha256:source?.sha256 ?? null});
+    }
+    return output;
+}
+
 export function extractAnnotations(
     fullText: string,
     docIndex: DocIndex,
     events?: ({ type: string } & Record<string, unknown>[]) | unknown[],
+    verifiedCitations?: unknown[],
 ): unknown[] {
-    const out: unknown[] = parseCitations(fullText).map((c) => {
+    const out: unknown[] = verifiedCitations ? [...verifiedCitations] : parseCitations(fullText).map((c) => {
         const docInfo = resolveDoc(c.doc_id, docIndex);
         return {
             type: "citation_data",

@@ -167,6 +167,8 @@ export interface CitationQuote {
  * break point (text before is on page 41, text after is on page 42).
  */
 export interface MikeCitationAnnotation {
+  verification?: "verified" | "quote_only" | "unverified";
+  source_sha256?: string | null;
   type: "citation_data";
   ref: number;
   doc_id: string;

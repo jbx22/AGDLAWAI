@@ -335,6 +335,7 @@ export function extractTabularAnnotations(fullText: string, tabularStore: Tabula
       col_name: tabularStore.columns[citation.col_index]?.name ?? `Col ${citation.col_index}`,
       doc_name: tabularStore.documents[citation.row_index]?.filename ?? `Row ${citation.row_index}`,
       quote: citation.quote,
+      verification: "unverified",
     }));
   } catch {
     return [];
