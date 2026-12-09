@@ -33,6 +33,7 @@ import type { MikeDocument, MikeMessage } from "../shared/types";
 
 export interface ChatInputHandle {
     addDoc: (doc: MikeDocument) => void;
+    setPrompt: (prompt: string) => void;
 }
 
 interface Props {
@@ -75,6 +76,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
         useState<ModelProvider | null>(null);
 
     useImperativeHandle(ref, () => ({
+        setPrompt: (prompt: string) => {
+            setValue(prompt);
+            textareaRef.current?.focus();
+        },
         addDoc: (doc: MikeDocument) => {
             setAttachedDocs((prev) => {
                 if (prev.some((d) => d.id === doc.id)) return prev;
