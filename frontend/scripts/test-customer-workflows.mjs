@@ -38,7 +38,7 @@ const localModel = createServer(async(req,res) => {
         return;
     }
     res.writeHead(200,{"content-type":"application/json"});
-    res.end(JSON.stringify({choices:[{message:{content:"Synthetic proposed clause."}}]}));
+    res.end(JSON.stringify({choices:[{finish_reason:data.messages.at(-1)?.content.includes("truncate-fixture") ? "length" : "stop",message:{content:"Synthetic proposed clause."}}]}));
 });
 await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
 const server = spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
@@ -144,6 +144,7 @@ try {
     assert.equal(snapshot.manifest.documents.length,1);
     assert.equal(snapshot.manifest.documents[0].filename,"Fixture.docx");
     assert.equal((await other.request("/api/projects/"+project.id+"/integrity")).status,404);
+    assert.equal((await other.request("/api/clause-review",json("POST",{...clause,instruction:"truncate-fixture"}))).status,422);
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {
     server.kill(); localModel.close(); await sql.end();

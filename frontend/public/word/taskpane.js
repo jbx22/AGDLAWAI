@@ -56,6 +56,7 @@ el("generate").onclick = async () => {
                 provider:el("provider").value, consent:el("confirm").checked}) });
         if (sequence !== generation) return;
         if (!response.ok) {
+            if (response.status === 422) throw Error("لم يكتمل نص الاقتراح. اختر مقتطفاً أقصر وأعد المحاولة.");
             if (response.status === 401) void checkAccount();
             throw Error(response.status === 402 ? "تحقق من حصة الحساب ومفتاح المزود." : "تعذر إعداد الاقتراح. تحقق من الاتصال والحساب.");
         }

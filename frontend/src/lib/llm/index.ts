@@ -23,6 +23,7 @@ export async function completeText(params: {
     systemPrompt?: string;
     user: string;
     maxTokens?: number;
+    requireComplete?: boolean;
     apiKeys?: UserApiKeys;
 }): Promise<string> {
     const provider = providerForModel(params.model);

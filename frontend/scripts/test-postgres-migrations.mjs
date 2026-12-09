@@ -8,8 +8,15 @@ try {
   const dir=new URL("../drizzle/",import.meta.url);
   const files=(await readdir(dir)).filter(name=>/^\d{4}_[a-z_]+\.sql$/.test(name)).sort();
   await sql.begin(async tx=>{
-    for(const file of files){for(const stmt of (await readFile(new URL(file,dir),"utf8")).split("--> statement-breakpoint"))if(stmt.trim())await tx.unsafe(stmt);}
+    for(const file of files){
+      if(file==="0006_chat_generation_checkpoints.sql"){
+        const [legacy]=await tx`insert into chats(user_id,title) values('legacy-fixture','before checkpoints') returning id`;
+        await tx`insert into chat_messages(chat_id,role,content) values(${legacy.id},'assistant','[{"type":"content","text":"نص تجريبي قديم"}]'::jsonb)`;
+      }
+      for(const stmt of (await readFile(new URL(file,dir),"utf8")).split("--> statement-breakpoint"))if(stmt.trim())await tx.unsafe(stmt);}
   });
+  const [legacy]=await sql`select m.content,m.generation_state from chat_messages m join chats c on c.id=m.chat_id where c.user_id='legacy-fixture'`;
+  assert.equal(legacy.content[0].text,"نص تجريبي قديم"); assert.equal(legacy.generation_state,null);
   const tables=await sql`select table_name from information_schema.tables where table_schema='public'`;
   for(const name of ["users","user_profiles","document_versions","contract_playbooks","contract_reminders","project_integrity_exports","contract_review_jobs"])assert.ok(tables.some(t=>t.table_name===name),name);
   const cols=await sql`select column_name from information_schema.columns where table_name='user_profiles'`;

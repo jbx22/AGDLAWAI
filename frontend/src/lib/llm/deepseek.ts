@@ -1,4 +1,4 @@
-import { ollamaEndpoint } from "../clauseReview";
+import { completedClause, ollamaEndpoint } from "../clauseReview";
 import { providerForModel } from "./models";
 import type { UserApiKeys } from "./types";
 import { recordProviderUsage } from "./usage";
@@ -67,6 +67,7 @@ type ChatStreamEvent = {
 type ChatCompletionResponse = {
     usage?: DeepSeekUsage;
     choices?: {
+        finish_reason?: string;
         message?: {
             content?: string | null;
             reasoning_content?: string | null;
@@ -316,6 +317,7 @@ export async function completeDeepSeekText(params: {
     user: string;
     maxTokens?: number;
     apiKeys?: UserApiKeys;
+    requireComplete?: boolean;
 }): Promise<string> {
     const response = await createChatCompletion({
         model: params.model,
@@ -327,6 +329,7 @@ export async function completeDeepSeekText(params: {
     });
     const json = (await response.json()) as ChatCompletionResponse;
     if (json.usage) trackUsage(params.model, connection(params.model,params.apiKeys).key, json.usage);
+    if (params.requireComplete) return completedClause(json.choices?.[0]) ?? "";
     return json.choices?.[0]?.message?.content ?? "";
 }
 

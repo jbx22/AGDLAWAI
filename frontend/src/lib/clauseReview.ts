@@ -17,3 +17,9 @@ export function ollamaEndpoint(base?: string) {
         return new URL("/v1/chat/completions", url).toString();
     } catch { return null; }
 }
+
+export function completedClause(choice: {finish_reason?: unknown; message?: {content?: unknown}} | undefined): string | null {
+    const text=choice?.message?.content;
+    if (choice?.finish_reason !== "stop" || typeof text !== "string" || !text.trim() || text.length > 32000) return null;
+    return text.trim();
+}

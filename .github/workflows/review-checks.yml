@@ -65,6 +65,16 @@ jobs:
           cp -r .next/static .next/standalone/.next/static
           node scripts/test-customer-workflows.mjs
 
+      - name: Restore a disposable PostgreSQL backup and verify legacy records
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" pg_dump -U agd_test -Fc agd_test > "$RUNNER_TEMP/agd-test.dump"
+          docker exec "$POSTGRES_CONTAINER" createdb -U agd_test agd_restore_test
+          docker exec -i "$POSTGRES_CONTAINER" pg_restore --exit-on-error -U agd_test -d agd_restore_test < "$RUNNER_TEMP/agd-test.dump"
+          count=$(docker exec "$POSTGRES_CONTAINER" psql -U agd_test -d agd_restore_test -Atc "select count(*) from chat_messages m join chats c on c.id=m.chat_id where c.user_id='legacy-fixture' and m.generation_state is null")
+          test "$count" = 1
+
   production:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: frontend

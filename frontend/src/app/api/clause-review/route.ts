@@ -4,7 +4,7 @@ import { getPersonalApiKeys } from "@/lib/userApiKeys";
 import { errorToResponse } from "@/lib/http-error";
 import { reserveChatCredit, reserveModelAllowance } from "@/lib/billing/consumeCredit";
 import { completeText, DEFAULT_MAIN_MODEL } from "@/lib/llm";
-import { parseClauseRequest, ollamaEndpoint } from "@/lib/clauseReview";
+import { completedClause, parseClauseRequest, ollamaEndpoint } from "@/lib/clauseReview";
 
 export const runtime = "nodejs";
 const reply = (data: unknown, status = 200) =>
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
         const user = JSON.stringify({ instruction: input.instruction, excerpt: input.excerpt });
         let suggestion: string;
         if (input.provider === "included") {
-            suggestion = await completeText({ model: DEFAULT_MAIN_MODEL, systemPrompt, user, apiKeys: keys, maxTokens: 2000 });
+            suggestion = await completeText({ model: DEFAULT_MAIN_MODEL, systemPrompt, user, apiKeys: keys, maxTokens: 2000, requireComplete: true });
         } else {
             const router = input.provider === "openrouter";
             const response = await fetch(router ? "https://openrouter.ai/api/v1/chat/completions" : local!, {
@@ -47,9 +47,9 @@ export async function POST(req: Request) {
                     messages: [{ role: "system", content: systemPrompt }, { role: "user", content: user }] }),
             });
             if (!response.ok) return reply({}, 502);
-            suggestion = (await response.json())?.choices?.[0]?.message?.content;
+            suggestion = completedClause((await response.json())?.choices?.[0]) ?? "";
         }
-        if (typeof suggestion !== "string" || !suggestion.trim() || suggestion.length > 32000) return reply({}, 502);
+        if (typeof suggestion !== "string" || !suggestion.trim() || suggestion.length > 32000) return reply({detail:"Incomplete suggestion. Select a shorter clause."}, 422);
         return reply({ suggestion: suggestion.trim() });
     } catch (err) { return errorToResponse(err) ?? reply({}, 503); }
 }
