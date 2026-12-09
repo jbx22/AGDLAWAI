@@ -47,6 +47,21 @@ const API_KEY_FIELDS = [
 export default function ModelsAndApiKeysPage() {
     const { profile, updateModelPreference, updateApiKey } = useUserProfile();
 
+    const [routerKey, setRouterKey] = useState(false);
+    useEffect(() => {
+        fetch("/api/user/api-keys", { cache: "no-store" }).then(r => r.ok ? r.json() : null)
+            .then(data => setRouterKey(Boolean(data?.openrouter))).catch(() => {});
+    }, []);
+    async function updateRouterKey(value: string | null) {
+        try {
+            const response = await fetch("/api/user/api-keys/openrouter", {
+                method: value ? "PUT" : "DELETE", headers: { "Content-Type": "application/json" },
+                body: value ? JSON.stringify({ apiKey: value.trim() }) : undefined,
+            });
+            if (response.ok) setRouterKey(Boolean(value));
+            return response.ok;
+        } catch { return false; }
+    }
     return (
         <div className="space-y-4">
             {/* Model Preferences */}
@@ -96,6 +111,8 @@ export default function ModelsAndApiKeysPage() {
                     configured provider model.
                 </p>
                 <div className="space-y-4 max-w-xl">
+                    <ApiKeyField label="مفتاح OpenRouter لمحرر البنود" placeholder="sk-or-…" hasSavedKey={routerKey}
+                        isServerConfigured={false} onSave={updateRouterKey} onRemove={() => updateRouterKey(null)} />
                     {API_KEY_FIELDS.map((field) => (
                         <ApiKeyField
                             key={field.provider}

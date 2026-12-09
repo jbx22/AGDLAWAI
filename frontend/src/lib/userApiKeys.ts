@@ -4,7 +4,7 @@ import { userApiKeys } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import type { UserApiKeys } from "./llm";
 
-export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek";
+export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek" | "openrouter";
 export type ApiKeySource = "user" | "env" | null;
 export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
     sources: Record<ApiKeyProvider, ApiKeySource>;
@@ -17,7 +17,7 @@ type EncryptedKeyRow = {
     auth_tag: string;
 };
 
-const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai", "claude", "gemini"];
+const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai", "claude", "gemini", "openrouter"];
 
 function envApiKey(provider: ApiKeyProvider): string | null {
     if (provider === "deepseek") {

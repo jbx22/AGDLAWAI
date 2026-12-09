@@ -1,3 +1,16 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGD LAW AI — Word</title><link rel="stylesheet" href="taskpane.css"><script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script><script src="taskpane.js" defer></script></head>
-<body><main><h1>AGD LAW AI</h1><p>إضافة Word التجريبية · Word pilot</p><p>حدد نصاً غير سري في المستند، ثم اقرأ التحديد وعدّله محلياً. لا ترسل الإضافة النص تلقائياً ولا تحفظه أو تعدل ملف Word.</p><button id="read" disabled>قراءة النص المحدد</button><label for="excerpt">راجع واحذف المعلومات الحساسة</label><textarea id="excerpt" rows="8" maxlength="16000" dir="auto"></textarea><label class="check"><input type="checkbox" id="confirm">راجعت النص وأزلت المعلومات السرية والشخصية.</label><button id="copy" disabled>نسخ النص بعد المراجعة</button><button id="clear">مسح النص</button><a href="https://agdlawai.com/review-jobs" target="_blank" rel="noopener noreferrer">فتح المراجعة المتقدمة في المتصفح</a><p>الصق النص بنفسك بعد تسجيل الدخول. النتائج معلوماتية وليست رأياً قانونياً معتمداً.</p><p id="status" role="status" aria-live="polite"></p></main></body></html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGD LAW AI | مراجعة بند</title>
+<link rel="stylesheet" href="taskpane.css"><script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script><script src="taskpane.js" defer></script></head>
+<body><main><h1>مراجعة بند</h1>
+<a href="/login?callbackUrl=%2Fword%2Ftaskpane.html" id="login" hidden>تسجيل الدخول في AGD</a>
+<button id="read" disabled>قراءة التحديد من Word</button>
+<label for="excerpt">نص البند بعد إزالة المعلومات الحساسة</label><textarea id="excerpt" rows="6" maxlength="16000" dir="auto"></textarea>
+<label for="instruction">ما التعديل المطلوب؟</label><input id="instruction" maxlength="600" value="اقترح صياغة أوضح تحافظ على المعنى والالتزامات.">
+<label for="provider">مزود الصياغة</label><select id="provider"><option value="included">DeepSeek</option><option value="openrouter" disabled>OpenRouter · مفتاح حسابك</option><option value="ollama" disabled>Ollama · نموذج الخادم الخاص</option></select>
+<label id="model-label" hidden>معرّف نموذج OpenRouter<input id="model" dir="ltr" placeholder="provider/model"></label>
+<label class="check"><input type="checkbox" id="confirm">راجعت النص وأوافق على إرساله مع تعليماتي إلى المزود المختار. قد يُحتسب طلب واحد.</label>
+<button id="generate" disabled>اقتراح صياغة</button><button id="copy" disabled>نسخ المقتطف</button>
+<section id="result" hidden><label for="suggestion">راجع الصياغة المقترحة وعدّلها قبل التطبيق</label><textarea id="suggestion" rows="6" maxlength="32000" dir="auto"></textarea>
+<button id="apply" disabled>استبدال التحديد بتغيير متعقّب في Word</button></section>
+<button id="clear">مسح النص والاقتراح</button><p id="status" role="status" aria-live="polite"></p>
+<a href="/review-jobs" target="_blank" rel="noopener noreferrer">فتح المراجعة المتقدمة</a></main></body></html>

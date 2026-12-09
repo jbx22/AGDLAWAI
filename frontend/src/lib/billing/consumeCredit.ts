@@ -10,6 +10,10 @@ export async function reserveChatCredit(userId: string, model: string, keys: Use
     if (!ownKey && (provider !== "deepseek" || !process.env.DEEPSEEK_API_KEY?.trim())) {
         return { ok: false as const, status: 402, detail: "Configure your own provider key or select the included DeepSeek model." };
     }
+    return reserveModelAllowance(userId, ownKey);
+}
+
+export async function reserveModelAllowance(userId: string, ownKey: boolean) {
     return db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"chat-credit:" + userId}))`);
         const [profile] = await tx.select().from(userProfiles)

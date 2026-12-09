@@ -37,6 +37,7 @@ export type StreamCallbacks = {
 };
 
 export type UserApiKeys = {
+    openrouter?: string | null;
     claude?: string | null;
     gemini?: string | null;
     openai?: string | null;
