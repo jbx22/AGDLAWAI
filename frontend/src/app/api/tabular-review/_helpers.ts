@@ -16,7 +16,7 @@ import {
   type ChatMessage,
   type TabularCellStore,
 } from "@/lib/chatTools";
-import { createServerSupabase } from "@/lib/supabase";
+import { createServerQueries } from "@/lib/postgresQueries";
 import { downloadFile } from "@/lib/storage";
 import { extractDocxBodyText } from "@/lib/docxTrackedChanges";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -350,5 +350,5 @@ export async function generateTabularTitle(model: string, firstMessage: string, 
   return raw.trim().replace(/^["']|["']$/g, "") || null;
 }
 
-export { createServerSupabase, runLLMStream, streamChatWithTools, TABULAR_TOOLS };
+export { createServerQueries, runLLMStream, streamChatWithTools, TABULAR_TOOLS };
 
