@@ -30,6 +30,7 @@ await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
 const server = spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
     ...process.env,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
     AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
+    AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
     AGD_OLLAMA_URL:"http://127.0.0.1:"+localModel.address().port,AGD_OLLAMA_MODEL:"ci-model"
 }});
 async function signIn() {
@@ -51,7 +52,7 @@ async function signIn() {
     const logged=await request("/api/auth/callback/credentials",{method:"POST",body:new URLSearchParams({email,password,csrfToken,callbackUrl:origin})});
     assert.ok([200,302,303].includes(logged.status));
     assert.equal((await (await request("/api/auth/session")).json()).user?.email,email);
-    return {user,request};
+    return {user,request,cookies};
 }
 function json(method,data) { return {method,headers:{"content-type":"application/json"},body:JSON.stringify(data)}; }
 try {
@@ -76,7 +77,7 @@ try {
     const [key]=await sql`select encrypted_key from user_api_keys where user_id=${owner.user.id} and provider='openrouter'`;
     assert.notEqual(key.encrypted_key,"synthetic-test-only");
     assert.equal((await owner.request("/api/user/api-keys/openrouter",{method:"DELETE"})).status,200);
-    assert.equal((await (await owner.request("/api/integrations/drive")).json()).configured,false);
+    assert.equal((await (await owner.request("/api/integrations/drive")).json()).configured,true);
     const payload={requestId:randomUUID(),title:"Fixture",party:"buyer",jurisdiction:"sample",excerpt:"A synthetic contract excerpt.",consent:true};
     const job=await owner.request("/api/review-jobs",json("POST",payload));assert.equal(job.status,202);
     const {id}=await job.json();
@@ -113,7 +114,16 @@ try {
     assert.equal((await (await owner.request(path)).json()).messages.length,3);
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
-    console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, disabled Drive, durable job controls and chat deletion.");
+    const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
+    const {exerciseUI}=await import("./test-integration-ui.mjs");
+    await exerciseUI(origin,owner.cookies,project.id);
+    const exported=await owner.request("/api/projects/"+project.id+"/integrity");
+    assert.equal(exported.status,200);
+    const snapshot=await exported.json();
+    assert.equal(snapshot.manifest.documents.length,1);
+    assert.equal(snapshot.manifest.documents[0].filename,"Fixture.docx");
+    assert.equal((await other.request("/api/projects/"+project.id+"/integrity")).status,404);
+    console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {
     server.kill(); localModel.close(); await sql.end();
 }

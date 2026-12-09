@@ -57,7 +57,13 @@ jobs:
       - name: Exercise authenticated customer routes on a disposable deployment
         env:
           DATABASE_URL: postgresql://agd_test:test-only-password@127.0.0.1:5432/agd_test?sslmode=disable
-        run: node scripts/test-customer-workflows.mjs
+        run: |
+          export AGD_UI_RUNNER="$RUNNER_TEMP/agd-ui"
+          npm install --prefix "$AGD_UI_RUNNER" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          node scripts/test-customer-workflows.mjs
 
   production:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
