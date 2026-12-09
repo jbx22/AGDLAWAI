@@ -10,7 +10,7 @@ export async function GET() {
     const principal = await requireAdmin();
 
     // --- Counts -----------------------------------------------------------
-    const { data: allProfiles } = await supabase.from("user_profiles").select("user_id, role, account_status, message_credits_used");
+    const { data: allProfiles } = await supabase.from("user_profiles").select("user_id, role, account_status, message_credits_used, tier");
     const { count: usersCount } = await supabase.from("users").select("*", { count: "exact", head: true });
     const { count: projectsCount } = await supabase.from("projects").select("*", { count: "exact", head: true });
     const { count: documentsCount } = await supabase.from("documents").select("*", { count: "exact", head: true });
@@ -49,7 +49,7 @@ export async function GET() {
     // --- Recent users ----------------------------------------------------
     let recentQuery = supabase
       .from("users")
-      .select("id, email, display_name")
+      .select("id, email, display_name, created_at")
       .order("created_at", { ascending: false })
       .limit(20);
 

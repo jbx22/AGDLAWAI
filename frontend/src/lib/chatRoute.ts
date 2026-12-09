@@ -18,8 +18,10 @@ import {
   type ChatMessage,
 } from "@/lib/chatTools";
 import { createServerSupabase } from "@/lib/supabase";
-import { getUserApiKeys, getUserModelSettings } from "@/lib/userSettings";
+import { getUserModelSettings } from "@/lib/userSettings";
+import { getPersonalApiKeys } from "@/lib/userApiKeys";
 import { completeText, DEFAULT_MAIN_MODEL, resolveModel } from "@/lib/llm";
+import { reserveChatCredit } from "@/lib/billing/consumeCredit";
 
 type AccessibleChat = {
   id: string;
@@ -89,7 +91,7 @@ export async function canAccessProject(
     : [];
   return shared
     .map(String)
-    .map((email) => email.toLowerCase())
+    .map((email: string) => email.toLowerCase())
     .includes(authUser.userEmail);
 }
 
@@ -234,28 +236,18 @@ export async function streamAssistantChat(
     chatTitle = created.title;
   }
 
-  // Increment message credits
-  const { data: currentProfile } = await supabase
-    .from("user_profiles")
-    .select("message_credits_used")
-    .eq("user_id", authUser.userId)
-    .maybeSingle();
+  const apiKeys = await getPersonalApiKeys(authUser.userId, createServerSupabase());
+  const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
+  if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
 
-  const currentCredits = currentProfile?.message_credits_used ?? 0;
-  await supabase
-    .from("user_profiles")
-    .update({
-      message_credits_used: currentCredits + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", authUser.userId);
-
+  if (!chatId) return NextResponse.json({ detail: "Chat could not be initialized" }, { status: 500 });
+  const activeChatId = chatId;
   const lastUser = [...messages]
     .reverse()
     .find((message) => message.role === "user");
   if (lastUser) {
     await supabase.from("chat_messages").insert({
-      chat_id: chatId,
+      chat_id: activeChatId,
       role: "user",
       content: lastUser.content,
       files: lastUser.files ?? null,
@@ -277,7 +269,6 @@ export async function streamAssistantChat(
           authUser.userEmail,
           supabase
         );
-        const apiKeys = await getUserApiKeys(authUser.userId, supabase);
 
         const { docIndex, docStore } = resolvedProjectId
           ? await buildProjectDocContext(
@@ -332,7 +323,7 @@ export async function streamAssistantChat(
           await supabase
             .from("chats")
             .update({ title: lastUser.content.slice(0, 120) })
-            .eq("id", chatId);
+            .eq("id", activeChatId);
         }
       } catch (err) {
         console.error("POST /api/chat stream error:", err);

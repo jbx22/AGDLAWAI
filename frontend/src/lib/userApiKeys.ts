@@ -16,7 +16,7 @@ type EncryptedKeyRow = {
     auth_tag: string;
 };
 
-const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai"];
+const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai", "claude", "gemini"];
 
 function envApiKey(provider: ApiKeyProvider): string | null {
     if (provider === "deepseek") {
@@ -116,7 +116,7 @@ export async function getUserApiKeyStatus(
 
     for (const row of data ?? []) {
         const provider = normalizeApiKeyProvider(String(row.provider));
-        if (provider && !status[provider]) {
+        if (provider) {
             status[provider] = true;
             status.sources[provider] = "user";
         }
@@ -125,15 +125,15 @@ export async function getUserApiKeyStatus(
     return status;
 }
 
-export async function getUserApiKeys(
+export async function getPersonalApiKeys(
     userId: string,
     db: Db = createServerSupabase(),
 ): Promise<UserApiKeys> {
     const apiKeys: UserApiKeys = {
-        deepseek: envApiKey("deepseek"),
-        claude: envApiKey("claude"),
-        gemini: envApiKey("gemini"),
-        openai: envApiKey("openai"),
+        deepseek: null,
+        claude: null,
+        gemini: null,
+        openai: null,
     };
 
     const { data, error } = await db
@@ -145,11 +145,20 @@ export async function getUserApiKeys(
     for (const row of (data ?? []) as EncryptedKeyRow[]) {
         const provider = normalizeApiKeyProvider(row.provider);
         if (!provider) continue;
-        if (apiKeys[provider]?.trim()) continue;
         apiKeys[provider] = decrypt(row);
     }
 
     return apiKeys;
+}
+
+export async function getUserApiKeys(userId: string, db: Db = createServerSupabase()): Promise<UserApiKeys> {
+    const personal = await getPersonalApiKeys(userId, db);
+    return {
+        deepseek: personal.deepseek ?? envApiKey("deepseek"),
+        openai: personal.openai ?? envApiKey("openai"),
+        claude: personal.claude,
+        gemini: personal.gemini,
+    };
 }
 
 export async function saveUserApiKey(

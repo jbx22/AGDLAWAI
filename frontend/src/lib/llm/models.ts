@@ -27,9 +27,9 @@ export const GEMINI_LOW_MODELS = ["gemini-3.1-flash-lite-preview"] as const;
 export const OPENAI_LOW_MODELS = ["gpt-5.4-nano"] as const;
 export const DEEPSEEK_LOW_MODELS = ["deepseek-v4-flash"] as const;
 
-export const DEFAULT_MAIN_MODEL = "gpt-5.6-luna";
-export const DEFAULT_TITLE_MODEL = "gpt-5.6-luna";
-export const DEFAULT_TABULAR_MODEL = "gpt-5.6-luna";
+export const DEFAULT_MAIN_MODEL = "deepseek-v4-flash";
+export const DEFAULT_TITLE_MODEL = "deepseek-v4-flash";
+export const DEFAULT_TABULAR_MODEL = "deepseek-v4-flash";
 
 const ALL_MODELS = new Set<string>([
     ...CLAUDE_MAIN_MODELS,

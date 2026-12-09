@@ -154,7 +154,7 @@ const plans = {
             cadence: "",
             body: "للمستقلين والطلاب والمستخدمين الجدد",
             features: [
-                "5 تحليلات عقود شهرياً",
+                "5 طلبات ذكاء اصطناعي شهرياً",
                 "شروح مبسطة للعقود بالذكاء الاصطناعي",
                 "تلخيص عقود عربي ↔ إنجليزي",
                 "مراجعة أساسية لعقود NDA",
@@ -165,11 +165,11 @@ const plans = {
         {
             id: "business",
             name: "الأعمال",
-            price: "$29",
+            price: "110 ر.س",
             cadence: "شهرياً",
             body: "للشركات الناشئة والمتاجر والوكالات والمستشارين",
             features: [
-                "100 تحليل عقد شهرياً",
+                "100 طلب ذكاء اصطناعي شهرياً",
                 "إنشاء العقود بالذكاء الاصطناعي",
                 "كشف المخاطر القانونية",
                 "دعم العقود العربية والإنجليزية",
@@ -182,7 +182,7 @@ const plans = {
         {
             id: "founder_pro",
             name: "المؤسس الاحترافية",
-            price: "$99",
+            price: "370 ر.س",
             cadence: "شهرياً",
             body: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
             features: [
@@ -224,7 +224,7 @@ const plans = {
             cadence: "",
             body: "For freelancers, students, and first-time users",
             features: [
-                "5 contract analyses/month",
+                "5 AI requests/month",
                 "Basic AI explanations",
                 "Arabic ↔ English contract summaries",
                 "Basic NDA review",
@@ -235,11 +235,11 @@ const plans = {
         {
             id: "business",
             name: "Business",
-            price: "$29",
+            price: "SAR 110",
             cadence: "/month",
             body: "For startups, consultants, ecommerce, and agencies",
             features: [
-                "100 contract analyses/month",
+                "100 AI requests/month",
                 "AI contract drafting",
                 "Risk detection",
                 "Arabic + English contracts",
@@ -252,7 +252,7 @@ const plans = {
         {
             id: "founder_pro",
             name: "Founder Pro",
-            price: "$99",
+            price: "SAR 370",
             cadence: "/month",
             body: "For founders, SMEs, and cross-border businesses",
             features: [
@@ -498,6 +498,14 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                             </div>
                         ))}
                     </div>
+                </div>
+            </section>
+
+            <section id="sign-contract" className="mx-auto max-w-7xl px-5 py-12 md:px-8">
+                <div className="rounded-xl border border-[#ded6c3] bg-[#fdfcf8] p-6 md:p-8">
+                    <h2 className="text-2xl font-bold text-[#151827]">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
+                    <p className="mt-3 leading-8 text-[#55565c]">{locale === "ar" ? "حلّل العقد وصغ مسودته هنا، ثم أرسل النسخة النهائية التي اعتمدتها للتوقيع الإلكتروني عبر منصتنا الشقيقة. لا يتم نقل مستنداتك أو حسابك تلقائياً." : "Review and draft here, then send your approved final version for electronic signature through our sister platform. Documents and accounts are not transferred automatically."}</p>
+                    <a href="https://wg3.wasfai.com" rel="noreferrer" className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-[#1a1a2e] px-5 py-3 font-bold text-white">{locale === "ar" ? "انتقل إلى وقّع" : "Open WG3"}</a>
                 </div>
             </section>
 

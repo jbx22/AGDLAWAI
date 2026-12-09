@@ -9,7 +9,7 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // ---------------------------------------------------------------------------
 // Drizzle client (legacy — for files not yet converted)
@@ -51,19 +51,21 @@ export const db = new Proxy({} as ReturnType<typeof drizzle>, {
 // Supabase admin client (new code)
 // ---------------------------------------------------------------------------
 
-let _supabaseClient: ReturnType<typeof createClient> | null = null;
+// The legacy REST routes are not yet backed by generated Supabase Database types.
+// Keep their dynamic schema explicit until types are generated from the deployed DB.
+let _supabaseClient: SupabaseClient<any> | null = null;
 
 const supabaseUrl = process.env.SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SECRET_KEY!;
 
-export function getSupabase() {
+export function getSupabase(): SupabaseClient<any> {
   if (!_supabaseClient) {
     if (!supabaseUrl || !supabaseServiceKey) {
       throw new Error(
         "SUPABASE_URL and SUPABASE_SECRET_KEY environment variables must be set"
       );
     }
-    _supabaseClient = createClient(supabaseUrl, supabaseServiceKey, {
+    _supabaseClient = createClient<any>(supabaseUrl, supabaseServiceKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -77,7 +79,7 @@ export function getSupabase() {
 /**
  * New Supabase admin client — used by admin routes and any new code.
  */
-export const supabase = new Proxy({} as ReturnType<typeof createClient>, {
+export const supabase = new Proxy({} as SupabaseClient<any>, {
   get(_target, prop) {
     const real = getSupabase();
     const val = (real as any)[prop];

@@ -28,9 +28,10 @@ export async function POST(req: NextRequest) {
     }
 
     const form = await req.formData();
-    const plan = getBillingPlan(String(form.get("plan") ?? ""));
+    const planId = String(form.get("plan") ?? "");
+    const plan = getBillingPlan(planId);
     const locale = String(form.get("locale") ?? "ar") === "en" ? "en" : "ar";
-    if (!plan) {
+    if (!plan || plan.id !== planId || plan.amountHalalas <= 0) {
         return NextResponse.redirect(new URL("/subscription?payment=invalid_plan", req.url), 303);
     }
 
@@ -52,14 +53,13 @@ export async function POST(req: NextRequest) {
             amount: plan.amountHalalas,
             currency: "SAR",
             description,
-            callback_url: `${baseUrl}/api/billing/moyasar/callback?plan_id=${encodeURIComponent(plan.id)}&user_id=${encodeURIComponent(auth.userId)}`,
-            success_url: `${baseUrl}/subscription?payment=success&plan=${plan.id}`,
+            callback_url: `${baseUrl}/api/billing/moyasar/callback`,
+            success_url: `${baseUrl}/subscription?payment=pending&plan=${plan.id}`,
             back_url: `${baseUrl}/subscription`,
             metadata: {
                 plan_id: plan.id,
                 tier: plan.tier,
                 user_id: auth.userId,
-                user_email: auth.userEmail,
                 source: "jbl-biz-law",
             },
         }),

@@ -6,7 +6,7 @@
 
 import { auth } from "@/lib/auth";
 import { supabase } from "@/db";
-import { jsonHttpError } from "@/lib/http-error";
+import { HttpError, jsonHttpError } from "@/lib/http-error";
 
 export interface AuthUser {
   userId: string;
@@ -23,11 +23,13 @@ export async function requireAuth(): Promise<AuthUser> {
     throw jsonHttpError("Unauthorized", 401);
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from("user_profiles")
     .select("account_status")
     .eq("user_id", session.user.id as string)
     .maybeSingle();
+
+  if (error) throw jsonHttpError("Account verification unavailable", 503);
 
   if (
     profile?.account_status === "suspended" ||
@@ -46,10 +48,10 @@ export async function requireAuth(): Promise<AuthUser> {
  * Optional auth — returns user or null without throwing.
  */
 export async function optionalAuth(): Promise<AuthUser | null> {
-  const session = await auth();
-  if (!session?.user?.id) return null;
-  return {
-    userId: session.user.id as string,
-    userEmail: (session.user.email as string)?.toLowerCase() ?? "",
-  };
+  try {
+    return await requireAuth();
+  } catch (error) {
+    if ((error instanceof HttpError || error instanceof Response) && (error.status === 401 || error.status === 403)) return null;
+    throw error;
+  }
 }
