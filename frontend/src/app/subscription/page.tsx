@@ -228,7 +228,7 @@ export default function SubscriptionPage() {
     }
 
     if (planId === "explorer") {
-      router.push("/assistant");
+      router.push("/legal-resources");
       return;
     }
 
