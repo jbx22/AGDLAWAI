@@ -6,6 +6,7 @@ import { Plus, FolderOpen, ChevronDown } from "lucide-react";
 import { HeaderSearchBtn } from "@/app/components/shared/HeaderSearchBtn";
 import { listProjects, updateProject, deleteProject } from "@/app/lib/mikeApi";
 import { OwnerOnlyModal } from "@/app/components/shared/OwnerOnlyModal";
+import { WorkspaceResourceLinks } from "@/app/components/shared/WorkspaceResourceLinks";
 import { useAuth } from "@/contexts/AuthContext";
 import type { MikeProject } from "@/app/components/shared/types";
 import { NewProjectModal } from "./NewProjectModal";
@@ -216,13 +217,15 @@ export function ProjectsOverview() {
                         placeholder="Search projects…"
                     />
                     <button
-                        onClick={() => setModalOpen(true)}
-                        className="flex items-center justify-center p-1.5 text-gray-500 hover:text-gray-900 transition-colors"
+                        onClick={() => setModalOpen(true)} aria-label="Create project"
+                        className="flex min-h-11 min-w-11 items-center justify-center p-1.5 text-gray-500 hover:text-gray-900 transition-colors"
                     >
                         <Plus className="h-4 w-4" />
                     </button>
                 </div>
             </div>
+
+            <div className="mb-4 px-4 md:px-10"><WorkspaceResourceLinks /></div>
 
             <ToolbarTabs
                 tabs={tabs}

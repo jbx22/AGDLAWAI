@@ -207,6 +207,31 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
             const ready=()=>{if(opener&&nonce())opener.postMessage({type:"wg3:ready",nonce:nonce()},peer)};
             addEventListener("load",ready);setInterval(ready,250);
           </script>`}));
+        const resourceIds = ["saudi-sources", "contract-deadline", "tam-pdf", "licensed-lawyer", "wg3-handoff"];
+        for (const path of ["/assistant", "/projects"]) {
+            await page.goto(origin + path);
+            const nav = page.getByRole("navigation", {name: "أدوات مساحة العمل"});
+            await nav.waitFor();
+            assert.deepEqual(await nav.getByRole("link").evaluateAll(items => items.map(a => a.hash.slice(1))), resourceIds);
+            assert.ok(await nav.locator("img").evaluateAll(items => items.length === 3 && items.every(i => i.complete && i.naturalWidth > 0)));
+            const id = path === "/assistant" ? "contract-deadline" : "saudi-sources";
+            await nav.locator('a[href$="#' + id + '"]').tap();
+            await page.waitForURL(origin + "/legal-resources#" + id);
+            await page.waitForFunction(id => {
+                const rect = document.getElementById(id)?.getBoundingClientRect();
+                return rect && rect.top >= 0 && rect.bottom <= innerHeight;
+            }, id);
+            if (id === "contract-deadline") {
+                await page.locator("#deadline").fill("2028-06-12");
+                await page.locator("#lead").selectOption("3");
+                const download = page.waitForEvent("download");
+                await page.getByRole("button", { name: "تنزيل ملف التقويم" }).tap();
+                assert.equal((await download).suggestedFilename(), "agd-contract-deadline.ics");
+            } else {
+                await page.locator("#law-search").fill("الإثبات");
+                await page.getByRole("link", {name: "نظام الإثبات", exact:true}).waitFor();
+            }
+        }
         const hydrated=page.waitForResponse(r=>r.url()===origin+"/api/billing/trial");
         await page.goto(origin+"/legal-resources");
         await hydrated;

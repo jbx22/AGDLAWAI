@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { WorkspaceResourceLinks } from "@/app/components/shared/WorkspaceResourceLinks";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { BizLawIcon } from "@/components/chat/mike-icon";
@@ -72,6 +73,7 @@ export function InitialView({ onSubmit }: InitialViewProps) {
                     {english?"AI-generated information and drafts are not professional legal advice. Verify material issues with licensed counsel.":"المخرجات معلومات ومسودات آلية وليست استشارة قانونية. راجع النتائج مع محامٍ مرخص."}
                     {english?" Do not upload confidential or sensitive documents during the pilot.":" لا ترفع مستندات سرية أو بيانات حساسة في النسخة التجريبية."}
                 </p>
+                <div className="mt-6"><WorkspaceResourceLinks english={english} /></div>
             </div>
             <SelectAssistantProjectModal open={projectModalOpen} onClose={() => setProjectModalOpen(false)} />
         </div>

@@ -13,6 +13,11 @@ const sources = [
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 export default function LegalResourcesPage() {
   const { profile } = useUserProfile();
+  // A signed-in dashboard can mount this scroll container after the browser handles the fragment.
+  useEffect(() => {
+    const section = document.getElementById(window.location.hash.slice(1));
+    section?.scrollIntoView({ block: "start" });
+  }, []);
   const [trialEnabled, setTrialEnabled] = useState(false);
   const [trialCode, setTrialCode] = useState("");
   const [trialSent, setTrialSent] = useState(false);
@@ -100,7 +105,7 @@ export default function LegalResourcesPage() {
         {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">تفعيل</button></div>}
       </section>}
       {trialMessage && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{trialMessage}</p>}
-      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">المصادر الرسمية السعودية</h2>
+      <section className="rounded-xl border bg-white p-5"><h2 id="saudi-sources" tabIndex={-1} className="scroll-mt-4 text-lg font-bold">المصادر الرسمية السعودية</h2>
         <p className="mt-2 text-sm text-gray-600">ابحث في الفهرس عن النظام أو الموضوع، ثم راجع النص الرسمي وآخر تعديلاته.</p>
         <label htmlFor="law-search" className="mt-4 block text-sm font-medium">البحث في فهرس الأنظمة</label>
         <input id="law-search" type="search" value={legalQuery} onChange={event => setLegalQuery(event.target.value)}
@@ -117,7 +122,7 @@ export default function LegalResourcesPage() {
         </ul>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-[#a38b4b]"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
       </section>
-      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تذكير بموعد عقد</h2>
+      <section className="rounded-xl border bg-white p-5"><h2 id="contract-deadline" tabIndex={-1} className="scroll-mt-4 text-lg font-bold">تذكير بموعد عقد</h2>
         <p className="mt-2 text-sm text-gray-600">أدخل الموعد الذي تحققت منه. نزّل ملف التقويم واستورده في تقويمك لتفعيل التذكير. لا تُرسل بيانات العقد إلى أي جهة.</p>
         <label className="mt-4 block text-sm font-medium" htmlFor="deadline">تاريخ الموعد</label>
         <input id="deadline" type="date" value={date} onChange={e=>{setDate(e.target.value);setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3" />
@@ -134,7 +139,7 @@ export default function LegalResourcesPage() {
         {mailStatus && <p role="status" className="mt-3 text-sm">{mailStatus}</p>}
 
       </section>
-      <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
+      <section className="rounded-xl border bg-white p-5"><h2 id="licensed-lawyer" tabIndex={-1} className="scroll-mt-4 text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
       <section className="rounded-xl border bg-white p-5" aria-labelledby="tam-pdf">
         <h2 id="tam-pdf" className="text-lg font-bold">أدوات تام PDF للعقود</h2>
         <TamPdfTools />

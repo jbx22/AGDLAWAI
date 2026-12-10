@@ -56,7 +56,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user) {
         token.id = user.id;
         token.email = user.email;
-        if (account?.provider === "google") token.google = true;
+        if (account?.provider === "google") {
+          token.google = true;
+          token.googleSignedInAt = Date.now();
+        }
       } else if (token.google === true && typeof token.id === "string") {
         const [current] = await db.select({ email: users.email }).from(users)
           .innerJoin(userProfiles, eq(userProfiles.user_id, users.id))
@@ -68,6 +71,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.id as string;
+        if (token.google === true && typeof token.googleSignedInAt === "number") {
+          session.googleSignedInAt = token.googleSignedInAt;
+        }
         session.user.email = token.email as string;
       }
       return session;

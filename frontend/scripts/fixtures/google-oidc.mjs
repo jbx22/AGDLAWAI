@@ -68,7 +68,8 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
     const claims = {sub: randomUUID(), email: randomUUID() + "@example.invalid", email_verified: true,
         hd: "example.invalid", name: "Google Workflow Fixture"};
     const destination = "/projects?from=google";
-    async function visit(entry, identity, error) {
+    const firstPassword = randomUUID();
+    async function visit(entry, identity, error, addPassword = false) {
         const context = await browser.newContext();
         try {
             const page = await context.newPage();
@@ -90,6 +91,17 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
             const profile = await context.request.get(origin + "/api/user/profile");
             assert.equal(profile.status(), 200);
             assert.equal((await profile.json()).tier, "Free");
+            if (addPassword) {
+                await page.goto(origin + "/account/password");
+                await page.locator("#first-password").fill(firstPassword);
+                await page.locator("#confirm-password").fill(firstPassword);
+                await page.getByRole("button", { name: "حفظ كلمة المرور" }).click();
+                await page.getByText("تسجيل الدخول بكلمة المرور مفعّل.").waitFor();
+                const second = await context.request.post(origin + "/api/user/first-password", {
+                    headers: { Origin: origin }, data: { password: randomUUID() },
+                });
+                assert.equal(second.status(), 409);
+            }
             return session.user.id;
         } finally {
             await context.close();
@@ -105,6 +117,21 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
     const [passwordUser] = await sql`select email from users where password_hash is not null limit 1`;
     await visit("/login", {...claims, sub: randomUUID(), email: passwordUser.email}, "OAuthAccountNotLinked");
     await visit("/en/signup", {...claims, sub: randomUUID(), email_verified: false}, "AccessDenied");
+    assert.equal(await visit("/login", claims, undefined, true), id);
+    const passwordContext = await browser.newContext();
+    try {
+        const page = await passwordContext.newPage();
+        await page.goto(origin + "/login");
+        await page.locator("#email").fill(claims.email);
+        await page.locator("#password").fill(firstPassword);
+        await page.locator('button[type="submit"]').click();
+        await page.waitForURL(origin + "/assistant");
+        assert.equal((await (await passwordContext.request.get(origin + "/api/auth/session")).json()).user.id, id);
+        const denied = await passwordContext.request.post(origin + "/api/user/first-password", {
+            headers: { Origin: origin }, data: { password: randomUUID() },
+        });
+        assert.equal(denied.status(), 401);
+    } finally { await passwordContext.close(); }
     await sql`update user_profiles set account_status='suspended' where user_id=${id}`;
     await visit("/en/login", claims, "AccessDenied");
     console.log("Passed browser Google signup, returning sign-in, address collision, verification and suspension checks.");

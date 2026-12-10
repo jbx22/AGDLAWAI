@@ -13,6 +13,7 @@ interface TabDef {
 
 const TABS: TabDef[] = [
     { id: "general", label: "General", href: "/account" },
+    { id: "password", label: "طرق الدخول / Sign-in methods", href: "/account/password" },
     { id: "models", label: "Models & API Keys", href: "/account/models" },
 ];
 
