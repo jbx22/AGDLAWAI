@@ -5,6 +5,9 @@ import {
     Check,
     FileSearch,
     Search,
+    BookOpen,
+    CalendarDays,
+    MessageSquare,
     Gavel,
     ShieldCheck,
     Languages,
@@ -290,6 +293,13 @@ const plans = {
     ],
 } satisfies Record<Locale, Plan[]>;
 
+const resourceActions = [
+    { icon: MessageSquare, ar: "اسأل المساعد القانوني", en: "Ask the legal assistant", href: "/login?callbackUrl=/assistant" },
+    { icon: BookOpen, ar: "تصفّح الأنظمة السعودية", en: "Browse Saudi laws", href: "/legal-resources#saudi-sources" },
+    { icon: CalendarDays, ar: "أضف موعد عقد", en: "Add a contract deadline", href: "/legal-resources#contract-deadline" },
+    { icon: FileSearch, ar: "جهّز ملف PDF", en: "Prepare a contract PDF", href: "/legal-resources#tam-pdf" },
+];
+
 const howItWorksImages = [
     "/screenshots/assistant.jpg",
     "/screenshots/projects.jpg",
@@ -391,10 +401,19 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                             <Link href={localizedAppPath(locale, "/login")} className="action-outline">{t.login}</Link>
                         </div>
                     </div>
-                    <img src="/poster-documents.webp" alt="" width="600" height="292" fetchPriority="high" className="hero-photo" />
+                    <img src="/poster-documents.webp" alt="" width="580" height="292" fetchPriority="high" className="hero-photo" />
                 </div>
             </section>
 
+            <nav aria-label={locale === "ar" ? "أدوات قانونية" : "Legal tools"} className="service-links mx-auto grid max-w-7xl grid-cols-2 gap-2 px-5 pt-5 sm:gap-3 md:grid-cols-4 md:px-8">
+                {resourceActions.map(({ icon: ServiceIcon, ar, en, href }) => (
+                    <Link key={href} href={href.startsWith("/login") ? localizedAppPath(locale, href) : href}
+                        className="flex min-h-16 items-center gap-2 rounded-xl border border-border p-3 text-sm font-bold text-forest hover:underline sm:gap-3 sm:p-4">
+                        <ServiceIcon aria-hidden="true" size={21} className="shrink-0" />
+                        {locale === "ar" ? ar : en}
+                    </Link>
+                ))}
+            </nav>
             <section className="mx-auto max-w-7xl px-5 py-4 md:px-8"><p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-slate-700">{locale === "ar" ? "المخرجات مولّدة بالذكاء الاصطناعي لأغراض معلوماتية ومساندة الأعمال، ولا تعد استشارة قانونية أو رأياً قانونياً معتمداً. راجع محامياً مرخصاً قبل اتخاذ قرار جوهري أو توقيع عقد." : "AI-generated information and draft assistance are not professional legal advice or a certified legal opinion. Consult licensed counsel before material decisions or signing."}</p></section>
             <section id="identity" className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
 
