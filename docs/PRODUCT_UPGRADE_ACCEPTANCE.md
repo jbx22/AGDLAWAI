@@ -3,7 +3,7 @@
 - Keep the existing Next.js, PostgreSQL and R2 infrastructure; Arabic default, English supported.
 - Eight assistant quick-start tools use the existing chat and document pipeline; they are not eight independent engines.
 - Risk screening uses likelihood x impact x 4 (1–5 inputs), maximum material score, source clauses, rationale and unknowns. Human review remains required.
-- Existing price points remain SAR 110 and SAR 370. Do not retroactively reduce paid entitlements.
+- Explorer includes 2 monthly requests. Business costs SAR 99 for 10 monthly requests. New Founder Pro subscriptions cost SAR 499 for 110 monthly requests. Honor previously issued invoices and existing Founder Pro allowances.
 - Chat quota reservation and BYOK require staging verification against the real database.
 ## Release gates
 1. Test registration, verified email, login, suspended accounts, administrator revocation and audit trails. Never expose private records or API keys in admin logs. Test tenant isolation across every document and signed-download route.

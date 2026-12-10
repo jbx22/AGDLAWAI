@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LogOut, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { deleteAccount } from "@/app/lib/mikeApi";
@@ -30,11 +31,6 @@ export default function AccountPage() {
             setOrganisation(profile.organisation);
         }
     }, [profile]);
-
-    const handleLogout = async () => {
-        await signOut();
-        router.push("/");
-    };
 
     const handleDeleteAccount = async () => {
         setIsDeleting(true);
@@ -182,14 +178,7 @@ export default function AccountPage() {
                 <h2 className="text-2xl font-medium font-serif mb-4">
                     Actions
                 </h2>
-                <Button
-                    variant="outline"
-                    onClick={handleLogout}
-                    className="w-full sm:w-auto"
-                >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
-                </Button>
+                <LogoutButton locale="en" className="border bg-white" />
             </div>
 
             {/* Danger Zone */}

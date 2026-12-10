@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
                 tier: plan.tier,
                 user_id: auth.userId,
                 source: "agd-law-ai",
-                ...(plan.id === "founder_pro" ? { monthly_ai_limit: "500" } : {}),
+                ...(plan.id === "founder_pro" ? { monthly_ai_limit: String(plan.monthlyAiRequests) } : {}),
             },
         }),
     }).catch(() => null);

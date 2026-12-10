@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
         organisation: null,
         messageCreditsUsed: 0,
         creditsResetDate: new Date().toISOString(),
-        creditsRemaining: 50,
+        creditsRemaining: getTierPolicy("Free").monthlyAiRequests,
         tier: "Free",
         role: "user",
         accountStatus: "active",

@@ -1,8 +1,9 @@
 "use client";
 
+import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
-import { BILLING_PLANS, type BillingPlanId } from "@/lib/billing/plans";
+import { BILLING_PLANS, monthlyPrice, monthlyRequests, type BillingPlanId } from "@/lib/billing/plans";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -44,7 +45,7 @@ const content = {
         price: "مجاني",
         cadence: "",
         features: [
-          "5 طلبات ذكاء اصطناعي شهرياً",
+          monthlyRequests("explorer", "ar"),
           "شروح مبسطة للعقود بالذكاء الاصطناعي",
           "تلخيص عقود عربي ↔ إنجليزي",
           "مراجعة أساسية لعقود NDA",
@@ -56,10 +57,10 @@ const content = {
         id: "business" as BillingPlanId,
         name: "الأعمال",
         audience: "للشركات الناشئة والمتاجر والوكالات والمستشارين",
-        price: "110 ر.س",
+        price: monthlyPrice("business", "ar"),
         cadence: "شهرياً",
         features: [
-          "100 طلب ذكاء اصطناعي شهرياً",
+          monthlyRequests("business", "ar"),
           "إنشاء العقود بالذكاء الاصطناعي",
           "تحديد المخاطر المحتملة",
           "دعم العقود العربية والإنجليزية",
@@ -73,10 +74,10 @@ const content = {
         id: "founder_pro" as BillingPlanId,
         name: "المؤسس الاحترافية",
         audience: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
-        price: "370 ر.س",
+        price: monthlyPrice("founder_pro", "ar"),
         cadence: "شهرياً",
         features: [
-          "500 طلب ذكاء اصطناعي شهرياً للاشتراكات الجديدة",
+          monthlyRequests("founder_pro", "ar"),
           "تحليل متقدم للمستندات",
           "شرح بند ببند للعقود",
           "اقتراحات تفاوض ذكية",
@@ -124,7 +125,7 @@ const content = {
         price: "Free",
         cadence: "",
         features: [
-          "5 AI requests/month",
+          monthlyRequests("explorer", "en"),
           "Basic AI explanations",
           "Arabic ↔ English contract summaries",
           "Basic NDA review",
@@ -136,10 +137,10 @@ const content = {
         id: "business" as BillingPlanId,
         name: "Business",
         audience: "For startups, consultants, ecommerce, and agencies",
-        price: "SAR 110",
+        price: monthlyPrice("business", "en"),
         cadence: "/month",
         features: [
-          "100 AI requests/month",
+          monthlyRequests("business", "en"),
           "AI contract drafting",
           "Potential risk screening",
           "Arabic + English contracts",
@@ -153,10 +154,10 @@ const content = {
         id: "founder_pro" as BillingPlanId,
         name: "Founder Pro",
         audience: "For founders, SMEs, and cross-border businesses",
-        price: "SAR 370",
+        price: monthlyPrice("founder_pro", "en"),
         cadence: "/month",
         features: [
-          "500 AI requests/month for new subscriptions",
+          monthlyRequests("founder_pro", "en"),
           "Advanced document analysis",
           "Clause-by-clause explanations",
           "AI negotiation suggestions",
@@ -232,7 +233,10 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
   return <main className="billing-page mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-10 md:px-8" dir={t.dir} lang={locale}>
     <nav className="flex flex-wrap items-center justify-between gap-3 border-b py-2 text-sm font-bold">
       <SiteLogo size="sm" asLink href={prefix || "/"} />
-      <Link href={isAuthenticated ? "/account" : prefix + "/login"}>{isAuthenticated ? (ar ? "حسابي" : "My account") : (ar ? "تسجيل الدخول" : "Log in")}</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={isAuthenticated ? "/account" : prefix + "/login"}>{isAuthenticated ? (ar ? "حسابي" : "My account") : (ar ? "تسجيل الدخول" : "Log in")}</Link>
+        {isAuthenticated && <LogoutButton locale={locale} />}
+      </div>
     </nav>
     <header className="rounded-2xl border bg-secondary p-5 md:p-8">
       <h1 className="text-3xl font-extrabold">{t.title}</h1>

@@ -11,7 +11,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   authLoading: boolean;
-  signOut: () => Promise<void>;
+  signOut: (locale?: "ar" | "en") => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -22,8 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const email = session?.user?.email;
   const user = useMemo(() => id && email ? { id, email } : null, [id, email]);
 
-  const signOutFn = async () => {
-    await nextAuthSignOut({ callbackUrl: "/login" });
+  const signOutFn = async (locale: "ar" | "en" = "ar") => {
+    await nextAuthSignOut({ redirectTo: locale === "en" ? "/en/login" : "/login" });
   };
 
   return (

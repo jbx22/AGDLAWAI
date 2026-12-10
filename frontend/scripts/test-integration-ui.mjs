@@ -68,7 +68,17 @@ async function exercisePasswordLogin(browser, origin, credentials) {
                 await secondTab.locator("#workspace-sidebar").waitFor({state:"attached"});
                 await secondTab.waitForLoadState("networkidle");
                 assert.ok(sessionReads <= 2, "Opening the workspace repeatedly fetched the session");
+                await page.locator('button[aria-controls="workspace-sidebar"]').tap();
+                await page.getByRole("button", { name: "تسجيل الخروج / Log out", exact: true }).tap();
+            } else {
+                await page.getByRole("button", { name: "Log out", exact: true }).tap();
             }
+            await page.waitForURL(origin + login);
+            const signedOut = await (await context.request.get(origin + "/api/auth/session")).json();
+            assert.ok(!signedOut?.user);
+            await page.goto(origin + "/assistant");
+            await page.getByRole("heading", { name: "الرجاء تسجيل الدخول" }).or(page.locator("#email")).first().waitFor();
+            assert.equal((await context.request.get(origin + "/api/user/profile")).status(), 401);
         } finally {
             await context.close();
         }
