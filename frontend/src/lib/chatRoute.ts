@@ -1,3 +1,4 @@
+import { checkProjectAccess } from "@/app/api/access";
 import { REVIEW_COMMAND } from "./delegatedReview";
 import { saudiLegalContext } from "./legal/saudiSources";
 /**
@@ -82,22 +83,7 @@ export async function canAccessProject(
   projectId: string,
   authUser: AuthUser
 ): Promise<boolean> {
-  const { data: project } = await serverQueries
-    .from("projects")
-    .select("id, user_id, shared_with")
-    .eq("id", projectId)
-    .maybeSingle();
-
-  if (!project) return false;
-  if (project.user_id === authUser.userId) return true;
-
-  const shared = Array.isArray(project.shared_with)
-    ? project.shared_with
-    : [];
-  return shared
-    .map(String)
-    .map((email: string) => email.toLowerCase())
-    .includes(authUser.userEmail);
+  return (await checkProjectAccess(projectId, authUser.userId, authUser.userEmail)).ok;
 }
 
 export async function getAccessibleChat(
@@ -106,7 +92,7 @@ export async function getAccessibleChat(
 ): Promise<AccessibleChat | null> {
   const { data: chat } = await serverQueries
     .from("chats")
-    .select("id, title, user_id, project_id")
+    .select("id, title, user_id, project_id, created_at")
     .eq("id", chatId)
     .maybeSingle();
 
@@ -178,6 +164,15 @@ export async function streamAssistantChat(
     );
   }
 
+  const lastUser = [...messages].reverse().find(message => message.role === "user");
+  const workflowStore = await buildWorkflowStore(authUser.userId);
+  const selection = lastUser?.workflow;
+  const workflow = selection && workflowStore.get(selection.id);
+  if (selection && !workflow) {
+    return NextResponse.json({ detail: "Selected workflow unavailable. Choose another workflow." }, { status: 404 });
+  }
+  const workflowRef = selection && workflow ? { id: selection.id, title: workflow.title } : null;
+
   const requestedChatId =
     typeof body.chat_id === "string" && body.chat_id.trim()
       ? body.chat_id.trim()
@@ -244,7 +239,6 @@ export async function streamAssistantChat(
   const apiKeys = await getPersonalApiKeys(authUser.userId);
   if (!chatId) return NextResponse.json({ detail:"Chat unavailable" },{status:500});
   const activeChatId = chatId;
-  const lastUser = [...messages].reverse().find(message => message.role === "user");
   const requestId = body.request_id ?? randomUUID();
   if (typeof requestId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId))
     return NextResponse.json({ detail:"Invalid request ID" },{status:400});
@@ -262,7 +256,7 @@ export async function streamAssistantChat(
       .where(and(eq(chatMessages.chat_id, activeChatId), eq(chatMessages.role, "assistant")))
       .orderBy(desc(chatMessages.created_at)).limit(1);
     if (lastUser) await tx.insert(chatMessages).values({chat_id:activeChatId,role:"user",
-      content:lastUser.content,files:lastUser.files ?? null,created_at:sql`clock_timestamp()`});
+      content:lastUser.content,files:lastUser.files ?? null,workflow:workflowRef,created_at:sql`clock_timestamp()`});
     const [row] = await tx.insert(chatMessages).values({chat_id:activeChatId,role:"assistant",content:[],
       generation_state:"running",generation_updated_at:new Date(),request_id:requestId,created_at:sql`clock_timestamp()`}).returning({id:chatMessages.id});
     return {ok:true as const,id:row.id,previousContent:previousAssistant?.content};
@@ -299,11 +293,6 @@ export async function streamAssistantChat(
           `data: ${JSON.stringify({ type: "chat_id", chatId })}\n\n`
         );
         const serverQueries = createServerQueries();
-        const workflowStore = await buildWorkflowStore(
-          authUser.userId,
-          authUser.userEmail,
-          serverQueries
-        );
 
         const { docIndex, docStore } = resolvedProjectId
           ? await buildProjectDocContext(
@@ -324,7 +313,7 @@ export async function streamAssistantChat(
           })
         );
         const enrichedMessages = enrichWithPriorEvents(messages, claim.previousContent, docIndex);
-        const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
+        const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content), docIndex, workflowStore);
 
         const { fullText, events, citations } = await runLLMStream({
           apiMessages,

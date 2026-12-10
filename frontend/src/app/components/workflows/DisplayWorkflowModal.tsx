@@ -1,5 +1,10 @@
 "use client";
 
+import { useSelectedModel } from "@/app/hooks/useSelectedModel";
+import { useUserProfile } from "@/contexts/UserProfileContext";
+import { isModelAvailable } from "@/app/lib/modelAvailability";
+import { ModelToggle } from "../assistant/ModelToggle";
+import { TamPdfTools } from "../shared/TamPdfTools";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -35,11 +40,14 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         <button
             type="button"
             onClick={onToggle}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${on ? "bg-gray-900" : "bg-gray-200"}`}
+            role="switch"
+            aria-checked={on}
+            aria-label="Create in a project"
+            className="inline-flex min-h-11 w-11 items-center"
         >
-            <span
-                className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${on ? "translate-x-4" : "translate-x-0"}`}
-            />
+            <span className={`inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${on ? "bg-gray-900" : "bg-gray-200"}`}>
+                <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : "translate-x-0"}`} />
+            </span>
         </button>
     );
 }
@@ -66,7 +74,7 @@ function SimpleProjectPicker({
         : projects;
 
     return (
-        <div className="relative">
+        <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
             <input
                 type="text"
                 value={selectedId ? (selected?.name ?? "") : search}
@@ -76,13 +84,13 @@ function SimpleProjectPicker({
                     onSelect(null);
                 }}
                 onFocus={() => setOpen(true)}
-                onBlur={() => setTimeout(() => setOpen(false), 150)}
                 placeholder="Select a project…"
                 className="w-full text-xs text-gray-700 placeholder:text-gray-400 bg-gray-50 border border-gray-200 rounded-md px-3 py-2 outline-none"
             />
             {selectedId && (
                 <button
-                    onMouseDown={() => {
+                    aria-label="Clear selected project"
+                    onClick={() => {
                         onSelect(null);
                         setSearch("");
                     }}
@@ -101,12 +109,13 @@ function SimpleProjectPicker({
                         filtered.map((p) => (
                             <button
                                 key={p.id}
-                                onMouseDown={() => {
+                                onMouseDown={event => event.preventDefault()}
+                                onClick={() => {
                                     onSelect(p.id);
                                     setSearch("");
                                     setOpen(false);
                                 }}
-                                className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 text-gray-700"
+                                className="w-full min-h-11 flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 text-gray-700"
                             >
                                 <Folder className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                                 {p.name}
@@ -297,6 +306,9 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
     );
     const [docSearch, setDocSearch] = useState("");
     const [assistantPrompt, setAssistantPrompt] = useState("");
+    const [model, setModel] = useSelectedModel();
+    const { profile } = useUserProfile();
+    const [launchError, setLaunchError] = useState("");
     const [saving, setSaving] = useState(false);
 
     const router = useRouter();
@@ -312,6 +324,7 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
             setSelected(workflow);
             setScreen("select");
             setListSearch("");
+            setLaunchError("");
         } else {
             setSelected(null);
         }
@@ -342,16 +355,18 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
 
     if (!workflow) return null;
     const wf = selected ?? workflow;
+    const modelAvailable = !profile?.apiKeys || isModelAvailable(model, profile.apiKeys, profile.tier);
 
     // ---------------------------------------------------------------------------
     // Handlers
     // ---------------------------------------------------------------------------
     async function handleStartChat() {
+        setLaunchError("");
         setSaving(true);
         try {
             const projectId = inProject ? selectedProjectId! : undefined;
             const chatId = await saveChat(projectId);
-            if (!chatId) return;
+            if (!chatId) throw new Error("Could not start chat");
             const allDocs: MikeDocument[] = [
                 ...standaloneDocuments,
                 ...projects.flatMap((p) => p.documents || []),
@@ -366,6 +381,8 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                 {
                     role: "user",
                     content,
+                    workflow: { id: wf.id, title: wf.title },
+                    model,
                     files: files.length > 0 ? files : undefined,
                 },
             ]);
@@ -375,6 +392,8 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                     ? `/projects/${projectId}/assistant/chat/${chatId}`
                     : `/assistant/chat/${chatId}`,
             );
+        } catch {
+            setLaunchError("Could not start this workflow. Check your selection and try again.");
         } finally {
             setSaving(false);
         }
@@ -390,13 +409,14 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
             .map((d) => d.id);
         const projectId = inProject ? selectedProjectId! : undefined;
 
+        setLaunchError("");
         setSaving(true);
         try {
             const review = await createTabularReview({
                 title: wf.title,
                 document_ids: docIds,
                 columns_config: wf.columns_config || [],
-                workflow_id: wf.is_system ? undefined : wf.id,
+                workflow_id: wf.id,
                 project_id: projectId,
             });
             handleClose();
@@ -405,6 +425,8 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                     ? `/projects/${projectId}/tabular-reviews/${review.id}`
                     : `/tabular-reviews/${review.id}`,
             );
+        } catch {
+            setLaunchError("Could not start this workflow. Check your selection and try again.");
         } finally {
             setSaving(false);
         }
@@ -447,7 +469,7 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
     return createPortal(
         <div className="fixed inset-0 z-[101] flex items-center justify-center bg-black/20 backdrop-blur-xs">
             <div
-                className={`w-full rounded-2xl bg-white shadow-2xl flex flex-col h-[600px] transition-all duration-200 ${screen === "select" ? "max-w-4xl" : "max-w-2xl"}`}
+                className={`w-full rounded-2xl bg-white shadow-2xl flex flex-col h-[min(600px,100dvh)] transition-all duration-200 ${screen === "select" ? "max-w-4xl" : "max-w-2xl"}`}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 shrink-0">
@@ -481,18 +503,27 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                     </div>
                     <button
                         onClick={onClose}
+                        aria-label="Close workflow"
                         className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                     >
                         <X className="h-4 w-4" />
                     </button>
                 </div>
 
+                {launchError && <p role="alert" className="px-5 py-2 text-sm text-red-700">{launchError}</p>}
+                {screen === "configure" && (
+                    <details className="shrink-0 overflow-y-auto max-h-[30dvh] border-b bg-[#f4f7ef] px-5 pb-1">
+                        <summary className="cursor-pointer py-3 text-sm font-medium">PDF tools · أدوات PDF</summary>
+                        <TamPdfTools />
+                    </details>
+                )}
+
                 {/* ── SELECT SCREEN ── */}
                 {screen === "select" && (
                     <>
-                        <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+                        <div className="flex flex-col sm:flex-row flex-1 min-h-0 overflow-hidden">
                             {/* Left: workflow list */}
-                            <div className="w-80 shrink-0 flex flex-col border-t border-gray-200">
+                            <div className="max-h-[34%] sm:max-h-none sm:w-80 shrink-0 flex flex-col border-t border-gray-200">
                                 {/* Search */}
                                 <div className="px-3 py-2 shrink-0 border-b border-gray-100">
                                     <div className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1">
@@ -545,27 +576,15 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                         </div>
 
                         <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between shrink-0">
-                            {wf.is_system ? (
-                                <button
-                                    onClick={() => {
-                                        router.push(`/workflows/${wf.id}`);
-                                        handleClose();
-                                    }}
-                                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors"
-                                >
-                                    View Page
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => {
-                                        router.push(`/workflows/${wf.id}`);
-                                        handleClose();
-                                    }}
-                                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors"
-                                >
-                                    Edit
-                                </button>
-                            )}
+                            <button
+                                onClick={() => {
+                                    router.push(`/workflows/${wf.id}`);
+                                    handleClose();
+                                }}
+                                className="min-h-11 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 hover:bg-gray-50"
+                            >
+                                {wf.is_system || wf.allow_edit === false ? "View page" : "Edit"}
+                            </button>
                             <button
                                 onClick={() => setScreen("configure")}
                                 className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-700"
@@ -685,15 +704,14 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                         </div>
 
                         <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between shrink-0">
-                            <span className="text-xs text-gray-400">
-                                {!inProject && selectedDocIds.size > 0
-                                    ? `${selectedDocIds.size} selected`
-                                    : ""}
-                            </span>
+                            <div>
+                                <ModelToggle value={model} onChange={setModel} tier={profile?.tier} apiKeys={profile?.apiKeys} />
+                                {!modelAvailable && <a className="text-sm underline" href="/account/models">Configure model access</a>}
+                            </div>
                             <button
                                 onClick={handleStartChat}
                                 disabled={
-                                    saving || (inProject && !selectedProjectId)
+                                    saving || !modelAvailable || (inProject && !selectedProjectId)
                                 }
                                 className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
                             >

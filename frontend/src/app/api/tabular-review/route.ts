@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/app/api/auth-helpers";
-import { listAccessibleProjectIds } from "@/app/api/access";
+import { listAccessibleProjectIds, verifiedSharingEmail } from "@/app/api/access";
 import { db } from "@/db";
 import { tabularReviews } from "@/db/schema";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { tabularWorkflowSource, validateReviewInputs, presentReview } from "@/lib/tabularWorkflow";
 import { errorToResponse } from "@/lib/http-error";
 
 const reviewFields = {
@@ -14,6 +15,7 @@ const reviewFields = {
   columns_config: tabularReviews.columns_config,
   document_ids: tabularReviews.document_ids,
   workflow_id: tabularReviews.workflow_id,
+  builtin_workflow_id: tabularReviews.builtin_workflow_id,
   practice: tabularReviews.practice,
   shared_with: tabularReviews.shared_with,
   created_at: tabularReviews.created_at,
@@ -61,7 +63,7 @@ export async function GET(req: NextRequest) {
           .where(and(ne(tabularReviews.user_id, userId), isNull(tabularReviews.project_id)))
           .orderBy(desc(tabularReviews.updated_at));
 
-    const email = (userEmail ?? "").toLowerCase();
+    const email = directShareCandidates.length ? await verifiedSharingEmail(userId) : null;
     const directSharedReviews = email
       ? directShareCandidates.filter((review) => {
           const sharedWith = Array.isArray(review.shared_with) ? review.shared_with : [];
@@ -81,7 +83,7 @@ export async function GET(req: NextRequest) {
         return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
       })
       .map((review) => ({
-        ...review,
+        ...presentReview(review),
         shared_with: Array.isArray(review.shared_with) ? review.shared_with : [],
         is_owner: review.user_id === userId,
       }));
@@ -98,7 +100,7 @@ export async function GET(req: NextRequest) {
 // POST /api/tabular-review — create review (stub for full implementation)
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await requireAuth();
+    const { userId, userEmail } = await requireAuth();
     const body = await req.json();
 
     const title = String(body.title || "").trim();
@@ -106,20 +108,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: "Title is required" }, { status: 400 });
     }
 
+    await validateReviewInputs(userId, userEmail, body.project_id, body.document_ids);
+    const source = await tabularWorkflowSource(body.workflow_id, userId);
     const [review] = await db
       .insert(tabularReviews)
       .values({
         user_id: userId,
         title,
         project_id: body.project_id || null,
-        columns_config: body.columns_config || null,
+        ...source,
+        columns_config: body.columns_config ?? source.columns_config ?? null,
         document_ids: body.document_ids || null,
-        workflow_id: body.workflow_id || null,
         practice: body.practice || null,
       })
       .returning();
 
-    return NextResponse.json(review);
+    return NextResponse.json(presentReview(review));
   } catch (err: unknown) {
     const response = errorToResponse(err);
     if (response) return response;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/app/api/auth-helpers";
 import { db } from "@/db";
 import { chats, chatMessages } from "@/db/schema";
-import { renameChat } from "@/lib/chatRoute";
+import { getAccessibleChat, renameChat } from "@/lib/chatRoute";
 import { errorToResponse } from "@/lib/http-error";
 import { eq, and } from "drizzle-orm";
 
@@ -14,22 +14,10 @@ export async function GET(
   { params }: { params: Promise<{ chatId: string }> }
 ) {
   try {
-    const { userId } = await requireAuth();
+    const authUser = await requireAuth();
     const { chatId } = await params;
-
-    const chat = await db
-      .select({
-        id: chats.id,
-        project_id: chats.project_id,
-        user_id: chats.user_id,
-        title: chats.title,
-        created_at: chats.created_at,
-      })
-      .from(chats)
-      .where(and(eq(chats.id, chatId), eq(chats.user_id, userId)))
-      .limit(1);
-
-    if (!chat[0]) {
+    const chat = await getAccessibleChat(chatId, authUser);
+    if (!chat) {
       return NextResponse.json({ detail: "Chat not found" }, { status: 404 });
     }
 
@@ -42,7 +30,7 @@ export async function GET(
     const last = msgs.at(-1);
     const generation = last?.generation_state === "running" && last.generation_updated_at &&
       last.generation_updated_at.getTime() < Date.now() - 180000 ? "interrupted" : last?.generation_state;
-    return NextResponse.json({chat:chat[0],messages:msgs,generation},{headers:{"Cache-Control":"private, no-store"}});
+    return NextResponse.json({chat,messages:msgs,generation},{headers:{"Cache-Control":"private, no-store"}});
   } catch (err: any) {
     const response = errorToResponse(err);
     if (response) return response;

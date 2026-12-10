@@ -534,7 +534,8 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
         title: string,
         _projectId?: string,
         documentIds?: string[],
-        columnsConfig?: any,
+        columnsConfig?: import("../shared/types").ColumnConfig[] | null,
+        workflowId?: string,
     ) {
         setCreatingReview(true);
         try {
@@ -543,6 +544,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                 title: title || undefined,
                 document_ids: documentIds ?? docs.map((d) => d.id),
                 columns_config: columnsConfig ?? [],
+                workflow_id: workflowId,
                 project_id: projectId,
             });
             router.push(`/projects/${projectId}/tabular-reviews/${review.id}`);

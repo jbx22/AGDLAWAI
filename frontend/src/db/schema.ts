@@ -359,6 +359,7 @@ export const chatMessages = pgTable(
     role: text("role").notNull(),
     content: jsonb("content"),
     files: jsonb("files"),
+    workflow: jsonb("workflow").$type<{ id: string; title: string }>(),
     generation_state: text("generation_state"),
     generation_updated_at: timestamp("generation_updated_at", {withTimezone:true}),
     request_id: uuid("request_id"),
@@ -387,12 +388,14 @@ export const tabularReviews = pgTable(
     workflow_id: uuid("workflow_id").references(() => workflows.id, {
       onDelete: "set null",
     }),
+    builtin_workflow_id: text("builtin_workflow_id"),
     practice: text("practice"),
     shared_with: jsonb("shared_with").notNull().default("[]"),
     created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check("tabular_reviews_single_workflow", sql`${table.workflow_id} is null or ${table.builtin_workflow_id} is null`),
     index("idx_tabular_reviews_user").on(table.user_id),
     index("idx_tabular_reviews_project").on(table.project_id),
     index("tabular_reviews_shared_with_idx").using("gin", table.shared_with),

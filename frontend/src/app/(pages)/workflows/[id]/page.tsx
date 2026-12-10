@@ -13,7 +13,7 @@ import type { ColumnConfig, MikeWorkflow } from "@/app/components/shared/types";
 import {
     BUILT_IN_IDS,
     BUILT_IN_WORKFLOWS,
-} from "@/app/components/workflows/builtinWorkflows";
+} from "@/lib/builtinWorkflows";
 import { formatIcon, formatLabel } from "@/app/components/tabular/columnFormat";
 import { RenameableTitle } from "@/app/components/shared/RenameableTitle";
 // dynamic import keeps Tiptap (browser-only) out of the SSR bundle
@@ -29,7 +29,7 @@ interface Props {
     params: Promise<{ id: string }>;
 }
 
-type SaveStatus = "idle" | "saving" | "saved";
+type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const CHECK_W = "w-8 shrink-0";
 const NAME_COL_W = "w-[300px] shrink-0";
@@ -128,9 +128,8 @@ export default function WorkflowDetailPage({ params }: Props) {
                 try {
                     await updateWorkflow(id, { prompt_md: newPromptMd });
                     setSaveStatus("saved");
-                    setTimeout(() => setSaveStatus("idle"), 2000);
                 } catch {
-                    setSaveStatus("idle");
+                    setSaveStatus("error");
                 }
             }, 800);
         },
@@ -139,8 +138,13 @@ export default function WorkflowDetailPage({ params }: Props) {
 
     async function handleTitleCommit(newTitle: string) {
         if (!newTitle || newTitle === workflow?.title) return;
-        const updated = await updateWorkflow(id, { title: newTitle });
-        setWorkflow(updated);
+        try {
+            const updated = await updateWorkflow(id, { title: newTitle });
+            setWorkflow(updated);
+            setSaveStatus("saved");
+        } catch {
+            setSaveStatus("error");
+        }
     }
 
     function handlePromptChange(val: string | undefined) {
@@ -159,9 +163,8 @@ export default function WorkflowDetailPage({ params }: Props) {
             const updated = await updateWorkflow(id, { columns_config: next });
             setWorkflow(updated);
             setSaveStatus("saved");
-            setTimeout(() => setSaveStatus("idle"), 2000);
         } catch {
-            setSaveStatus("idle");
+            setSaveStatus("error");
         }
     }
 
@@ -275,7 +278,7 @@ export default function WorkflowDetailPage({ params }: Props) {
                             ? "Saving…"
                             : saveStatus === "saved"
                               ? "Saved"
-                              : ""}
+                              : saveStatus === "error" ? "Changes could not be saved. Try editing again." : ""}
                     </span>
 
                     {/* Share button (custom workflows only) */}

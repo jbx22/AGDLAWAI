@@ -805,6 +805,12 @@ export async function listWorkflows(
     return apiRequest<MikeWorkflow[]>(`/workflows?type=${type}`);
 }
 
+export async function listVisibleWorkflows(type: WorkflowType): Promise<MikeWorkflow[]> {
+    const { BUILT_IN_WORKFLOWS } = await import("@/lib/builtinWorkflows");
+    const [saved, hidden] = await Promise.all([listWorkflows(type), listHiddenWorkflows()]);
+    return [...BUILT_IN_WORKFLOWS.filter(workflow => workflow.type === type && !hidden.includes(workflow.id)), ...saved];
+}
+
 export async function getWorkflow(workflowId: string): Promise<MikeWorkflow> {
     return apiRequest<MikeWorkflow>(`/workflows/${workflowId}`);
 }

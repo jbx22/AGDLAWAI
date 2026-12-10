@@ -33,6 +33,7 @@ export function ShareWorkflowModal({
     const [allowEdit, setAllowEdit] = useState(false);
     const [existingShares, setExistingShares] = useState<Share[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
     const { user } = useAuth();
     const ownEmail = user?.email?.trim().toLowerCase() ?? null;
@@ -40,13 +41,18 @@ export function ShareWorkflowModal({
     useEffect(() => {
         listWorkflowShares(workflowId)
             .then(setExistingShares)
-            .catch(() => {})
+            .catch(() => setError("Could not load the sharing settings."))
             .finally(() => setLoading(false));
     }, [workflowId]);
 
     async function handleRemoveShare(shareId: string) {
-        await deleteWorkflowShare(workflowId, shareId).catch(() => {});
-        setExistingShares((prev) => prev.filter((s) => s.id !== shareId));
+        setError("");
+        try {
+            await deleteWorkflowShare(workflowId, shareId);
+            setExistingShares((prev) => prev.filter((s) => s.id !== shareId));
+        } catch {
+            setError("Could not remove access. Try again.");
+        }
     }
 
     async function handleConfirm() {
@@ -54,6 +60,7 @@ export function ShareWorkflowModal({
             ? pendingEmails.filter((email) => email !== ownEmail)
             : pendingEmails;
         if (emails.length === 0) return;
+        setError("");
         setSaving(true);
         try {
             await shareWorkflow(workflowId, { emails, allow_edit: allowEdit });
@@ -61,7 +68,7 @@ export function ShareWorkflowModal({
             setExistingShares(updated);
             setPendingEmails([]);
         } catch {
-            // ignore
+            setError("Could not save the sharing settings. Try again.");
         } finally {
             setSaving(false);
         }
@@ -69,7 +76,7 @@ export function ShareWorkflowModal({
 
     return createPortal(
         <div className="fixed inset-0 z-[101] flex items-center justify-center bg-black/20 backdrop-blur-xs">
-            <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl flex flex-col h-[600px]">
+            <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl flex flex-col h-[min(600px,100dvh)]">
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
                     <div className="flex items-center gap-1.5 text-xs text-gray-400">
@@ -99,6 +106,7 @@ export function ShareWorkflowModal({
                         autoFocus
                     />
 
+                    <p className="text-sm text-gray-600">Recipients can open shared workflows after verifying their email address.</p>
                     {/* Permission toggle */}
                     <div className="flex flex-col gap-2">
                         <span className="text-xs font-medium text-gray-700">Allow editing by share recipients</span>
@@ -146,6 +154,7 @@ export function ShareWorkflowModal({
                     </div>
                 </div>
 
+                {error && <p role="alert" className="px-5 py-2 text-sm text-red-700">{error}</p>}
                 {/* Footer */}
                 <div className="border-t border-gray-100 px-5 py-3 flex justify-end gap-2 mt-auto shrink-0">
                     <button

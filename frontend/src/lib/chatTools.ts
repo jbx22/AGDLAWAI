@@ -633,6 +633,7 @@ export function buildMessages(
     }[],
     systemPromptExtra?: string,
     docIndex?: DocIndex,
+    workflowStore?: WorkflowStore,
 ) {
     const formatted: unknown[] = [];
     let systemContent = SYSTEM_PROMPT;
@@ -664,10 +665,14 @@ export function buildMessages(
         }
     }
 
+    const latest = messages.at(-1);
     for (const msg of messages) {
         let content = msg.content ?? "";
         if (msg.role === "user" && msg.workflow) {
-            content = `[Workflow: ${msg.workflow.title} (id: ${msg.workflow.id})]\n\n${content}`;
+            const selected = workflowStore?.get(msg.workflow.id);
+            if (selected) {
+                content = `[Workflow: ${selected.title}]\n${msg === latest ? selected.prompt_md : ""}\n\n${content}`;
+            }
         }
         if (msg.role === "user" && msg.files?.length) {
             const lines = msg.files.map((f) => {
@@ -3209,53 +3214,14 @@ export async function buildProjectDocContext(
 
 export async function buildWorkflowStore(
     userId: string,
-    userEmail: string | null | undefined,
-    db: ReturnType<typeof createServerQueries>,
 ): Promise<WorkflowStore> {
-    const { BUILTIN_WORKFLOWS } = await import("./builtinWorkflows");
+    const { BUILT_IN_WORKFLOWS } = await import("./builtinWorkflows");
+    const { accessibleWorkflows } = await import("./workflowAccess");
     const store: WorkflowStore = new Map();
-    const normalizedUserEmail = (userEmail ?? "").trim().toLowerCase();
-
-    // Seed built-ins first
-    for (const wf of BUILTIN_WORKFLOWS) {
-        store.set(wf.id, { title: wf.title, prompt_md: wf.prompt_md });
-    }
-
-    // Then overlay user-owned assistant workflows.
-    const { data: workflows } = await db
-        .from("workflows")
-        .select("id, title, prompt_md")
-        .eq("user_id", userId)
-        .eq("type", "assistant");
-    for (const wf of workflows ?? []) {
-        if (wf.prompt_md) {
-            store.set(wf.id, { title: wf.title, prompt_md: wf.prompt_md });
-        }
-    }
-
-    // Shared assistant workflows must also be readable by workflow tools.
-    if (normalizedUserEmail) {
-        const { data: shares } = await db
-            .from("workflow_shares")
-            .select("workflow_id")
-            .eq("shared_with_email", normalizedUserEmail);
-        const sharedIds = [
-            ...new Set((shares ?? []).map((share: Record<string, unknown>) => share.workflow_id)),
-        ];
-        if (sharedIds.length > 0) {
-            const { data: sharedWorkflows } = await db
-                .from("workflows")
-                .select("id, title, prompt_md")
-                .in("id", sharedIds)
-                .eq("type", "assistant");
-            for (const wf of sharedWorkflows ?? []) {
-                if (wf.prompt_md) {
-                    store.set(wf.id, {
-                        title: wf.title,
-                        prompt_md: wf.prompt_md,
-                    });
-                }
-            }
+    const saved = await accessibleWorkflows(userId, { type: "assistant" });
+    for (const workflow of [...BUILT_IN_WORKFLOWS, ...saved]) {
+        if (workflow.type === "assistant" && workflow.prompt_md) {
+            store.set(workflow.id, { title: workflow.title, prompt_md: workflow.prompt_md });
         }
     }
     return store;

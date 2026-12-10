@@ -4,6 +4,7 @@ import {spawn} from "node:child_process";
 import {createHash,randomBytes,randomUUID,scryptSync} from "node:crypto";
 import {setTimeout as delay} from "node:timers/promises";
 import postgres from "postgres";
+import {BUILT_IN_WORKFLOWS} from "../src/lib/builtinWorkflows.ts";
 import {startGoogleFixture} from "./fixtures/google-oidc.mjs";
 
 const dsn = new URL(process.env.DATABASE_URL);
@@ -13,6 +14,7 @@ const origin = "http://localhost:3411";
 const password = randomBytes(18).toString("hex");
 let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
 let priorToolActivity = false;
+const receivedWorkflowPrompts = new Set();
 const localModel = createServer(async(req,res) => {
     const chunks = [];
     for await(const chunk of req) chunks.push(chunk);
@@ -26,6 +28,9 @@ const localModel = createServer(async(req,res) => {
         let delta = {content:"Synthetic streaming answer."};
         const call=(name,input)=>({tool_calls:[{index:0,id:randomUUID(),type:"function",function:{name,arguments:JSON.stringify(input)}}]});
         const last=data.messages.at(-1);
+        for (const template of BUILT_IN_WORKFLOWS.filter(w => w.type === "assistant")) {
+            if (last.content?.includes(template.prompt_md)) receivedWorkflowPrompts.add(template.id);
+        }
         if (last.content?.includes("Summarize the synthetic clause.")) {
             priorToolActivity = data.messages.some(message => message.role === "assistant" &&
                 message.content?.includes('read_document → "Prior fixture.docx"'));
@@ -156,7 +161,7 @@ try {
     assert.equal(restored.generation,"interrupted");
     assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
-    const {exerciseUI}=await import("./test-integration-ui.mjs");
+    const {exerciseUI,exerciseProjectWorkflowUI}=await import("./test-integration-ui.mjs");
     await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql,{email:owner.email,password});
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
@@ -204,6 +209,58 @@ try {
     assert.equal(status.invoices[0].reference,invoiceId);
     assert.equal(status.status,"active");
     assert.deepEqual((await (await other.request("/api/billing/status")).json()).invoices,[]);
+    await exerciseProjectWorkflowUI(origin, owner.cookies, project.id);
+    for (const template of BUILT_IN_WORKFLOWS) {
+        if (template.type === "tabular") {
+            const response = await owner.request("/api/tabular-review", json("POST", {
+                title: template.title, workflow_id: template.id, document_ids: [readyDoc.id], project_id: project.id,
+            }));
+            assert.equal(response.status, 200, template.id);
+            const review = await response.json();
+            const detail = await (await owner.request("/api/tabular-review/" + review.id)).json();
+            assert.equal(detail.review.workflow_id, template.id);
+            assert.deepEqual(detail.review.columns_config, template.columns_config);
+            assert.ok(detail.documents.some(doc => doc.id === readyDoc.id));
+        } else {
+            const response = await owner.request("/api/chat", json("POST", { model: "ollama-local",
+                project_id: project.id, messages: [{ role: "user", content: "Run the selected template",
+                    workflow: { id: template.id, title: template.title } }] }));
+            assert.equal(response.status, 200, template.id);
+            const events = await response.text();
+            assert.match(events, /\[DONE\]/);
+            const created = events.split("\n").filter(line => line.startsWith("data: {"))
+                .map(line => JSON.parse(line.slice(6))).find(event => event.type === "chat_id");
+            const detail = await (await owner.request("/api/chat/" + created.chatId)).json();
+            assert.equal(detail.messages[0].workflow.id, template.id);
+            assert.ok(receivedWorkflowPrompts.has(template.id), template.id + " reached the model");
+        }
+    }
+
+    const custom = await (await owner.request("/api/workflows", json("POST", {
+        title: "Shared fixture", type: "tabular", columns_config: [{ index: 0, name: "Date", prompt: "Find the date" }],
+    }))).json();
+    const customPath = "/api/workflows/" + custom.id;
+    await sql`update users set email_verified_at = now() where id = ${other.user.id}`;
+    async function grant(allow_edit) {
+        assert.equal((await owner.request(customPath + "/share", json("POST", { emails: [other.email], allow_edit }))).status, 204);
+    }
+    await grant(false);
+    const shared = await (await other.request(customPath)).json();
+    assert.equal(shared.is_owner, false);
+    assert.equal(shared.allow_edit, false);
+    assert.equal((await other.request(customPath, json("PATCH", { title: "Read-only fixture" }))).status, 404);
+    await grant(true);
+    assert.equal((await (await other.request("/api/workflows?type=tabular")).json()).find(w => w.id === custom.id).allow_edit, true);
+    const edited = await (await other.request(customPath, json("PATCH", { title: "Edited fixture" }))).json();
+    assert.equal(edited.title, "Edited fixture");
+    assert.equal(edited.is_owner, false);
+    const fromShared = await (await other.request("/api/tabular-review", json("POST", { title: "Shared run", workflow_id: custom.id }))).json();
+    assert.equal(fromShared.workflow_id, custom.id);
+    assert.deepEqual(fromShared.columns_config, custom.columns_config);
+    const [share] = await (await owner.request(customPath + "/shares")).json();
+    assert.equal((await owner.request(customPath + "/shares/" + share.id, { method: "DELETE" })).status, 204);
+    assert.equal((await other.request(customPath)).status, 404);
+    console.log("All built-in assistant prompts and tabular schemas, persisted source IDs and shared permissions passed.");
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {
     server.kill(); localModel.close(); google.close(); await sql.end();

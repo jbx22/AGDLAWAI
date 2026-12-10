@@ -3,6 +3,20 @@ import {createRequire} from "node:module";
 import {Document, Packer, Paragraph} from "docx";
 import {exerciseGoogleAuth} from "./fixtures/google-oidc.mjs";
 
+const toolPaths=["compare-pdf","redact-pdf","merge"].map(slug=>"https://pdf.wasfai.com/tools/"+slug+"/");
+
+function launchBrowser() {
+    const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
+    const {chromium}=require("playwright-core");
+    return chromium.launch({channel:"chrome",headless:true});
+}
+
+async function restoreCookies(context, cookies, origin) {
+    await context.addCookies([...cookies.values()].map(pair=>{
+            const i=pair.indexOf("=");return {url:origin,name:pair.slice(0,i),value:pair.slice(i+1)};
+        }));
+}
+
 async function assertArabicFont(page, selector) {
     await page.locator(selector).first().waitFor({state:"visible"});
     await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -62,9 +76,7 @@ async function exercisePasswordLogin(browser, origin, credentials) {
 }
 
 export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials) {
-    const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
-    const {chromium}=require("playwright-core");
-    const browser=await chromium.launch({channel:"chrome",headless:true});
+    const browser = await launchBrowser();
     try {
         await exercisePasswordLogin(browser,origin,credentials);
         await exerciseGoogleAuth(browser,origin,google,sql);
@@ -102,9 +114,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
                 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route + " overflow");
             }
         }
-        await context.addCookies([...cookies.values()].map(pair=>{
-            const i=pair.indexOf("=");return {url:origin,name:pair.slice(0,i),value:pair.slice(i+1)};
-        }));
+        await restoreCookies(context, cookies, origin);
         await page.goto(origin + "/projects");
         const openSidebar = page.getByRole("button", {name:"Open sidebar",exact:true});
         await openSidebar.tap();
@@ -116,7 +126,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         await page.getByRole("heading", { name: "Support", exact: true }).waitFor();
         await page.getByRole("button", { name: /Report a problem/ }).tap();
         await page.getByLabel("Link to the issue (optional)").waitFor();
-        assert.equal(await page.locator('img[src="/agd-logo.svg"]').count(), 1);
+        assert.equal(await page.locator('img[src="/agd-courthouse.png"]').count(), 1);
         await page.goto(origin + "/support");
         await page.getByRole("heading", {name: "الدعم", exact: true}).waitFor();
         await page.getByRole("button", {name: /بلاغ عن مشكلة/}).click();
@@ -247,7 +257,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         await page.goto(origin+"/legal-resources");
         await hydrated;
         await assertArabicFont(page, "#tam-pdf");
-        const toolPaths=["compare-pdf","redact-pdf","merge"].map(slug=>"https://pdf.wasfai.com/tools/"+slug+"/");
+
         const resourcesTools=page.getByRole("region",{name:"أدوات تام PDF للعقود"}).getByRole("link");
         assert.deepEqual(await resourcesTools.evaluateAll(links=>links.map(link=>link.href)),toolPaths);
         const popupReady=page.waitForEvent("popup",{timeout:15000});
@@ -301,4 +311,36 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         assert.equal(chatRequests[1].messages.at(-2).content,"Partial browser fixture.");
         console.log("Chromium verified Arabic layout, tracked-change guards with a simulated Word host, and confirmed Google Picker import using simulated Google services.");
     } finally {await browser.close();}
+}
+
+export async function exerciseProjectWorkflowUI(origin, cookies, projectId) {
+    const browser = await launchBrowser();
+    try {
+        const context = await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
+        await restoreCookies(context, cookies, origin);
+        const page = await context.newPage();
+        await page.goto(origin + "/workflows");
+        await page.evaluate(() => localStorage.setItem("mike.selectedModel", "ollama-local"));
+        await page.goto(origin + "/workflows");
+        await page.getByRole("button", { name: "Generate CP Checklist", exact: true }).first().click();
+        await page.getByRole("button", { name: "Use", exact: true }).click();
+        await page.locator("summary").filter({hasText: "PDF tools"}).click();
+        for (const path of toolPaths) assert.equal(await page.locator('details[open] a[href="' + path + '"]').count(), 1);
+        await page.locator("summary").filter({hasText: "PDF tools"}).tap();
+        await page.getByRole("switch", {name:"Create in a project"}).tap();
+        await page.getByPlaceholder("Select a project…").tap();
+        await page.getByRole("button", {name:"Synthetic project",exact:true}).tap();
+        const launch = page.waitForRequest(req => req.method() === "POST" && req.url() === origin + "/api/projects/" + projectId + "/chat");
+        await page.getByRole("button", {name:"Start Chat",exact:true}).tap();
+        const launched = (await launch).postDataJSON();
+        assert.equal(launched.model,"ollama-local");
+        assert.equal(launched.messages[0].workflow.id,"builtin-cp-checklist");
+        assert.ok(new URL(page.url()).pathname.startsWith("/projects/" + projectId + "/assistant/chat/"));
+        await page.getByText("Synthetic streaming answer.",{exact:true}).first().waitFor();
+        await page.reload();
+        await page.getByText("Synthetic streaming answer.",{exact:true}).first().waitFor();
+        console.log("Touch-driven project workflow selected its model, streamed and reloaded the saved response.");
+    } finally {
+        await browser.close();
+    }
 }

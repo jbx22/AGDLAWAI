@@ -24,19 +24,19 @@ export const metadata: Metadata = {
             "Cross-border Arabic business contract intelligence for GCC, US, and European agreements.",
         images: [
             {
-                url: "/link-image.jpg",
-                width: 1200,
-                height: 651,
+                url: "/agd-courthouse.png",
+                width: 368,
+                height: 376,
                 alt: "AGD LAW AI",
             },
         ],
     },
     twitter: {
-        card: "summary_large_image",
+        card: "summary",
         title: "AGD LAW AI | Arabic AI for International Business Law",
         description:
             "Cross-border Arabic business contract intelligence for GCC, US, and European agreements.",
-        images: ["/link-image.jpg"],
+        images: ["/agd-courthouse.png"],
     },
 };
 

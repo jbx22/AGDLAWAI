@@ -34,6 +34,7 @@ import type { MikeDocument, MikeMessage } from "../shared/types";
 
 export interface ChatInputHandle {
     addDoc: (doc: MikeDocument) => void;
+    selectWorkflow: (workflow: { id: string; title: string }) => void;
     setPrompt: (prompt: string) => void;
 }
 
@@ -80,6 +81,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
         useState<ModelProvider | null>(null);
 
     useImperativeHandle(ref, () => ({
+        selectWorkflow: (workflow) => {
+            setSelectedWorkflow({ id: workflow.id, title: workflow.title });
+            textareaRef.current?.focus();
+        },
         setPrompt: (prompt: string) => {
             setValue(prompt);
             textareaRef.current?.focus();

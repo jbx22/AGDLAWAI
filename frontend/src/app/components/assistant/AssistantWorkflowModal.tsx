@@ -6,8 +6,7 @@ import { ChevronLeft, Search, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { MikeWorkflow } from "../shared/types";
-import { listWorkflows } from "@/app/lib/mikeApi";
-import { BUILT_IN_WORKFLOWS } from "../workflows/builtinWorkflows";
+import { listVisibleWorkflows } from "@/app/lib/mikeApi";
 
 interface Props {
     open: boolean;
@@ -27,6 +26,7 @@ export function AssistantWorkflowModal({
     initialWorkflowId,
 }: Props) {
     const [workflows, setWorkflows] = useState<MikeWorkflow[]>([]);
+    const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [selected, setSelected] = useState<MikeWorkflow | null>(null);
     const [search, setSearch] = useState("");
@@ -47,32 +47,18 @@ export function AssistantWorkflowModal({
             setSearch("");
             return;
         }
-        const builtins = BUILT_IN_WORKFLOWS.filter(
-            (w) => w.type === "assistant",
-        );
-        setWorkflows(builtins);
+        let active = true;
         setLoading(true);
-        listWorkflows("assistant")
-            .then((custom) => {
-                const all = [...builtins, ...custom];
-                setWorkflows(all);
-                if (initialWorkflowId) {
-                    const match = all.find((w) => w.id === initialWorkflowId);
-                    if (match) setSelected(match);
-                }
-            })
-            .catch(() => {
-                if (initialWorkflowId) {
-                    const match = builtins.find((w) => w.id === initialWorkflowId);
-                    if (match) setSelected(match);
-                }
-            })
-            .finally(() => setLoading(false));
-        // Pre-select from builtins immediately if possible
-        if (initialWorkflowId) {
-            const match = builtins.find((w) => w.id === initialWorkflowId);
-            if (match) setSelected(match);
-        }
+        setError("");
+        setWorkflows([]);
+        listVisibleWorkflows("assistant").then(all => {
+            if (!active) return;
+            setWorkflows(all);
+            setSelected(all.find(w => w.id === initialWorkflowId) ?? null);
+        }).catch(() => {
+            if (active) setError("Could not load workflows. Close and reopen to retry.");
+        }).finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
     }, [open, initialWorkflowId]);
 
     if (!open) return null;
@@ -90,7 +76,7 @@ export function AssistantWorkflowModal({
     return createPortal(
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/10 backdrop-blur-xs">
             <div
-                className={`w-full rounded-2xl bg-white shadow-2xl flex flex-col h-[600px] ${selected ? "max-w-4xl" : "max-w-2xl"}`}
+                className={`w-full rounded-2xl bg-white shadow-2xl flex flex-col h-[min(600px,100dvh)] ${selected ? "max-w-4xl" : "max-w-2xl"}`}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-4 py-4 shrink-0 border-b border-gray-100">
@@ -126,11 +112,12 @@ export function AssistantWorkflowModal({
                     </button>
                 </div>
 
+                {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
                 {/* Content */}
                 <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
                     {/* Left panel — workflow list */}
                     <div
-                        className={`overflow-y-auto ${selected ? "w-80 shrink-0" : "flex-1"}`}
+                        className={`overflow-y-auto ${selected ? "hidden sm:block sm:w-80 sm:shrink-0" : "flex-1"}`}
                     >
                         {/* Search */}
                         <div className="px-4 pt-3 pb-2 shrink-0">

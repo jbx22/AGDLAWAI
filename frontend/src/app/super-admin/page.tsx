@@ -615,7 +615,7 @@ export default function SuperAdminPage() {
                 <div className="mb-4 flex flex-col gap-3 md:mb-6 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            <img src="/agd-logo.svg" width="32" height="32" alt="" />
+                            <img src="/agd-courthouse.png" width="32" height="32" alt="" />
                             AGD LAW AI Governance
                         </div>
                         <h1 className="mt-1 text-xl font-bold text-forest md:text-2xl">
