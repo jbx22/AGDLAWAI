@@ -148,9 +148,9 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
         <div
             className={`${
                 isOpen
-                    ? "w-64 h-dvh bg-gray-50 border-r"
-                    : "w-14 md:h-dvh md:bg-gray-50 md:border-r h-auto bg-transparent pointer-events-none md:pointer-events-auto"
-            } border-gray-200 flex flex-col transition-all duration-300 absolute md:relative z-[99] overflow-visible`}
+                    ? "w-72 max-w-[90vw] h-dvh bg-sidebar border-e overflow-y-auto"
+                    : "hidden w-14 md:flex md:h-dvh md:bg-sidebar md:border-e"
+            } border-gray-200 flex flex-col transition-all duration-300 fixed start-0 top-0 md:relative z-[99]`}
         >
             {/* Toggle + Logo */}
             <div
@@ -165,7 +165,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
                         >
                             <SiteLogo size="sm" />
-                            <span className={`text-2xl font-light font-serif ${shouldAnimate ? "sidebar-fade-in" : ""}`}>AGD LAW AI</span>
+
                         </Link>
                     </div>
                 )}
@@ -184,12 +184,15 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     pathname === href || pathname.startsWith(href + "/");
                 return (
                     <div key={href} className="py-0.5 px-2.5">
-                        <button
-                            onClick={() => router.push(href)}
+                        <Link
+                            href={href}
+                            aria-label={label}
+                            aria-current={isActive ? "page" : undefined}
+                            onClick={() => { if (isOpen && window.innerWidth < 768) onToggle(); }}
                             title={!isOpen ? label : ""}
-                            className={`w-full h-9 flex items-center gap-3 px-2.5 py-2 rounded-md transition-colors text-left ${
+                            className={`w-full min-h-11 flex items-center gap-3 px-2.5 py-2 rounded-md transition-colors text-left ${
                                 isActive
-                                    ? "bg-gray-100 text-gray-900"
+                                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
                                     : "hover:bg-gray-100 text-gray-700"
                             } ${!isOpen ? "hidden md:flex" : "flex"}`}
                         >
@@ -207,7 +210,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     {label}
                                 </span>
                             )}
-                        </button>
+                        </Link>
                     </div>
                 );
             })}
@@ -396,7 +399,8 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 {user && (
                     <div className="relative">
                         <button
-                            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                            onClick={event => { event.stopPropagation(); setIsDropdownOpen(!isDropdownOpen); }}
+                            aria-expanded={isDropdownOpen}
                             className={`flex items-center transition-colors w-full px-3.5 py-4 border-t border-gray-200 ${
                                 !isOpen ? "hidden md:flex" : ""
                             } ${

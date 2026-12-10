@@ -52,8 +52,8 @@ const localModel = createServer(async(req,res) => {
 });
 await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
 const google = await startGoogleFixture(origin);
-const server = spawn(process.execPath,["--import","./scripts/fixtures/google-discovery.mjs",".next/standalone/server.js"],{stdio:"inherit",env:{
-    ...process.env,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
+const server = spawn(process.execPath,["--import","./scripts/fixtures/google-discovery.mjs","--import","./scripts/fixtures/moyasar.mjs",".next/standalone/server.js"],{stdio:"inherit",env:{
+    ...process.env,MOYASAR_SECRET_KEY:"fixture-only",NEXT_PUBLIC_APP_URL:origin,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
     AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
     AUTH_GOOGLE_ID:google.clientId,AUTH_GOOGLE_SECRET:google.clientSecret,AGD_TEST_GOOGLE_ORIGIN:google.origin,
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
@@ -187,6 +187,23 @@ try {
     assert.equal((await removeFixture(other)).status,404);
     assert.equal((await other.request("/api/projects/"+project.id+"/integrity")).status,404);
     assert.equal((await other.request("/api/clause-review",json("POST",{...clause,instruction:"truncate-fixture"}))).status,422);
+    const invoice = await owner.request("/api/billing/moyasar/checkout", {
+        method:"POST", body:new URLSearchParams({plan:"business", locale:"en"})
+    });
+    assert.equal(invoice.status,303);
+    const hosted = new URL(invoice.headers.get("location"));
+    assert.equal(hosted.hostname,"fixture.invalid");
+    const invoiceId = hosted.pathname.split("/").pop();
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const callback = await owner.request("/api/billing/moyasar/callback",json("POST",{id:invoiceId}));
+        assert.equal(callback.status,200);
+    }
+    const status = await (await owner.request("/api/billing/status")).json();
+    assert.equal(status.invoices.length,1);
+    assert.equal(status.invoices[0].amount,11000);
+    assert.equal(status.invoices[0].reference,invoiceId);
+    assert.equal(status.status,"active");
+    assert.deepEqual((await (await other.request("/api/billing/status")).json()).invoices,[]);
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {
     server.kill(); localModel.close(); google.close(); await sql.end();

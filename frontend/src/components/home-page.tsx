@@ -6,8 +6,9 @@ import {
     FileSearch,
     Gavel,
     ShieldCheck,
-    Sparkles,
+    Languages,
 } from "lucide-react";
+import { HomeNavigation } from "@/components/home-navigation";
 import { SiteLogo } from "@/components/site-logo";
 
 type Locale = "ar" | "en";
@@ -37,7 +38,7 @@ const content = {
         signup: "ابدأ مجاناً",
         login: "حلّل عقدك الآن",
         identityKicker: "هوية الموقع",
-        identityTitle: "AGD LAW AI ليست مكتب محاماة أو روبوت دردشة عام؛ إنها ذكاء عقود عربية عابرة للحدود.",
+        identityTitle: "مساحة عمل واحدة لفهم العقود ومراجعتها",
         pillars: [
             [
                 "ذكاء العقود بالذكاء الاصطناعي",
@@ -97,7 +98,7 @@ const content = {
         signup: "Start Free",
         login: "Analyze a Contract",
         identityKicker: "Website identity",
-        identityTitle: "AGD LAW AI is not a law firm, generic AI chat, or legal search engine. It is cross-border Arabic business contract intelligence.",
+        identityTitle: "One workspace for contract review",
         pillars: [
             [
                 "AI Contract Intelligence",
@@ -310,9 +311,9 @@ function LanguageSwitcher({ locale }: { locale: Locale }) {
     return (
         <Link
             href={t.otherHref as string}
-            className="inline-flex items-center gap-2 rounded-md border border-[#d8cfbd] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] transition hover:bg-[#f6f1e6]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#c1d2c2] bg-white px-3 py-2 text-sm font-semibold text-[#224d3e] transition hover:bg-[#e8f0e6]"
         >
-            <span aria-hidden="true">{t.otherFlag as string}</span>
+            <Languages size={17} aria-hidden="true" />
             <span>{t.otherLabel as string}</span>
         </Link>
     );
@@ -330,8 +331,8 @@ function SubscribeButton({
     if (plan.id === "explorer" || plan.id === "enterprise") {
         return (
             <Link
-                href={localizedAppPath(locale, "/signup")}
-                className="mt-7 inline-flex w-full items-center justify-center rounded-md border border-[#1a1a2e] px-4 py-3 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#1a1a2e] hover:text-white"
+                href={plan.id === "enterprise" ? localizedPath(locale, "/contact?topic=enterprise") : localizedAppPath(locale, "/signup")}
+                className="mt-7 inline-flex w-full items-center justify-center rounded-xl border border-[#224d3e] px-4 py-3 text-sm font-bold text-[#224d3e] transition hover:bg-[#224d3e] hover:text-white"
             >
                 {label}
             </Link>
@@ -340,11 +341,11 @@ function SubscribeButton({
 
     return (
         <Link
-            href={localizedAppPath(locale, `/subscription?plan=${plan.id}`)}
+            href={localizedPath(locale, `/subscription?plan=${plan.id}`)}
             className={`mt-7 inline-flex w-full items-center justify-center rounded-md px-4 py-3 text-sm font-bold transition ${
                 plan.featured
-                    ? "bg-[#c9a84c] text-[#151827] hover:bg-[#d9ba65]"
-                    : "border border-[#1a1a2e] text-[#1a1a2e] hover:bg-[#1a1a2e] hover:text-white"
+                    ? "bg-[#bfdaba] text-[#173e33] hover:bg-[#a9cea8]"
+                    : "border border-[#224d3e] text-[#224d3e] hover:bg-[#224d3e] hover:text-white"
             }`}
         >
             {label}
@@ -358,115 +359,75 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
     const navTargets = ["#identity", "#how-it-works", "#mission", "#goals", "#pricing", localizedPath(locale, "/contact")];
 
     return (
-        <main className="min-h-screen bg-[#f7f5ef] text-[#151827]" dir={t.dir as string}>
-            <header className="border-b border-[#ded6c3] bg-[#fdfcf8]/95">
-                <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 md:px-8">
-                    <SiteLogo asLink size="md" />
-                    <nav className="hidden items-center gap-7 text-sm font-semibold text-[#45423b] lg:flex">
-                        {(t.nav as string[]).map((item, index) => (
-                            <a key={item} href={navTargets[index]} className="hover:text-[#1a1a2e]">
-                                {item}
-                            </a>
-                        ))}
-                    </nav>
-                    <div className="flex items-center gap-2">
-                        <LanguageSwitcher locale={locale} />
-                        <Link
-                            href={localizedAppPath(locale, "/login?callbackUrl=/assistant")}
-                            className="inline-flex items-center gap-2 rounded-md bg-[#1a1a2e] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2b2d4d]"
-                        >
-                            {t.open as string}
-                            <Icon size={16} aria-hidden="true" />
-                        </Link>
-                    </div>
+        <main className="public-page min-h-screen bg-[#f6f7f0] text-[#173e33]" dir={t.dir as string}>
+            <header className="border-b border-border bg-[#fbfaf5]">
+                <div className="public-bar mx-auto max-w-7xl">
+                    <SiteLogo asLink size="sm" href={localizedPath(locale, "") || "/"} />
+                    <HomeNavigation items={t.nav} targets={navTargets} locale={locale} />
+                    <LanguageSwitcher locale={locale} />
+                    <Link href={localizedAppPath(locale, "/login?callbackUrl=/assistant")} className="desktop-login action-primary">
+                        {t.open}
+                    </Link>
                 </div>
             </header>
 
-            <section className="bg-[#fdfcf8]">
-                <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1.05fr_0.95fr] md:px-8 md:py-20">
-                    <div className="flex flex-col justify-center text-start">
-                        <p className="mb-5 inline-flex w-fit items-center gap-2 rounded-md border border-[#d6c68f] bg-[#fbf4db] px-3 py-1 text-sm font-semibold text-[#7b6220]">
-                            <Sparkles size={16} aria-hidden="true" />
-                            {t.badge as string}
-                        </p>
-                        <h1 className="max-w-3xl text-4xl font-extrabold leading-tight text-[#151827] md:text-6xl">
-                            {t.title as string}
-                        </h1>
-                        <p className="mt-6 max-w-2xl text-lg leading-9 text-[#4b4b52]">{t.intro as string}</p>
-                        <div className="mt-8 flex flex-wrap gap-3">
-                            <Link
-                                href={localizedAppPath(locale, "/signup")}
-                                className="inline-flex items-center gap-2 rounded-md bg-[#c9a84c] px-5 py-3 text-sm font-bold text-[#151827] transition hover:bg-[#d9ba65]"
-                            >
-                                {t.signup as string}
-                                <Icon size={16} aria-hidden="true" />
+            <section className="home-hero">
+                <div className="mx-auto grid max-w-7xl items-center gap-7 px-5 py-8 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:px-8 md:py-14">
+                    <div className="min-w-0 text-start">
+                        <h1 className="hero-heading font-extrabold">{t.title}</h1>
+                        <p className="mt-4 max-w-xl text-base leading-8 text-[#40584d] md:text-lg md:leading-9">{t.intro}</p>
+                        <div className="mt-6 flex flex-wrap gap-3">
+                            <Link href={localizedAppPath(locale, "/signup")} className="action-primary">
+                                {t.signup}<Icon size={17} aria-hidden="true" />
                             </Link>
-                            <Link
-                                href={localizedAppPath(locale, "/login")}
-                                className="inline-flex items-center gap-2 rounded-md border border-[#1a1a2e] px-5 py-3 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#1a1a2e] hover:text-white"
-                            >
-                                {t.login as string}
-                            </Link>
-                            <Link
-                                href={localizedPath(locale, "/contact")}
-                                className="inline-flex items-center gap-2 rounded-md border border-[#c9a84c] px-5 py-3 text-sm font-bold text-[#7b6220] transition hover:bg-[#fbf4db]"
-                            >
-                                {t.contact as string}
-                            </Link>
+                            <Link href={localizedAppPath(locale, "/login")} className="action-outline">{t.login}</Link>
                         </div>
                     </div>
-
-                    <div className="flex items-center justify-center rounded-md border border-[#ded6c3] bg-white p-0 shadow-sm">
-                        <img
-                            src="/agd-hero-logo.png"
-                            alt="AGD LAW AI"
-                            className="h-auto max-h-[560px] w-full rounded-md object-contain"
-                        />
-                    </div>
+                    <img src="/contract-desk.webp" alt="" width="1200" height="800" fetchPriority="high" className="hero-photo" />
                 </div>
             </section>
 
             <section className="mx-auto max-w-7xl px-5 py-4 md:px-8"><p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-slate-700">{locale === "ar" ? "المخرجات مولّدة بالذكاء الاصطناعي لأغراض معلوماتية ومساندة الأعمال، ولا تعد استشارة قانونية أو رأياً قانونياً معتمداً. راجع محامياً مرخصاً قبل اتخاذ قرار جوهري أو توقيع عقد." : "AI-generated information and draft assistance are not professional legal advice or a certified legal opinion. Consult licensed counsel before material decisions or signing."}</p></section>
-            <section id="identity" className="mx-auto max-w-7xl px-5 py-16 md:px-8">
-                <p className="text-sm font-bold text-[#8d7330]">{t.identityKicker as string}</p>
-                <h2 className="mt-3 max-w-3xl text-3xl font-extrabold text-[#151827] md:text-4xl">
+            <section id="identity" className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
+
+                <h2 className="mt-3 max-w-3xl text-3xl font-extrabold text-[#173e33] md:text-4xl">
                     {t.identityTitle as string}
                 </h2>
-                <div className="mt-8 grid gap-4 md:grid-cols-3">
+                <div className="pillar-grid mt-8 grid gap-4 md:grid-cols-3">
                     {(t.pillars as string[][]).map(([title, body], index) => {
                         const PillarIcon = [Gavel, ShieldCheck, FileSearch][index];
                         return (
-                            <article key={title} className="rounded-md border border-[#ded6c3] bg-white p-6">
+                            <article key={title} className="rounded-xl border border-[#d3dfd2] bg-white p-6">
                                 <PillarIcon size={24} className="mb-5 text-[#2e7d63]" aria-hidden="true" />
-                                <h3 className="text-xl font-bold text-[#151827]">{title}</h3>
-                                <p className="mt-4 leading-8 text-[#55565c]">{body}</p>
+                                <h3 className="text-xl font-bold text-[#173e33]">{title}</h3>
+                                <p className="mt-4 leading-8 text-[#485a51]">{body}</p>
                             </article>
                         );
                     })}
                 </div>
             </section>
 
-            <section id="how-it-works" className="bg-[#fdfcf8]">
-                <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+            <section id="how-it-works" className="bg-[#fbfaf5]">
+                <div className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                     <div className="max-w-3xl">
-                        <p className="text-sm font-bold text-[#8d7330]">{t.howItWorksTitle as string}</p>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#151827] md:text-4xl">
+                        <p className="text-sm font-bold text-[#476647]">{t.howItWorksTitle as string}</p>
+                        <h2 className="mt-3 text-3xl font-extrabold text-[#173e33] md:text-4xl">
                             {t.howItWorksIntro as string}
                         </h2>
                     </div>
                     <div className="mt-9 grid gap-5 lg:grid-cols-2">
                         {(t.howItWorksItems as string[][]).map(([title, body], index) => (
-                            <article key={title} className="overflow-hidden rounded-md border border-[#ded6c3] bg-white">
-                                <div className="bg-[#e4e7eb] p-4 md:p-6">
-                                    <img
+                            <article key={title} className="overflow-hidden rounded-xl border border-[#d3dfd2] bg-white">
+                                <div className="bg-[#e6eee2] p-4 md:p-6">
+                                    <img loading="lazy"
                                         src={howItWorksImages[index]}
                                         alt={title}
                                         className="aspect-[16/11] w-full rounded-md object-cover object-top shadow-sm"
                                     />
                                 </div>
                                 <div className="p-6">
-                                    <h3 className="text-2xl font-extrabold text-[#151827]">{title}</h3>
-                                    <p className="mt-3 leading-8 text-[#55565c]">{body}</p>
+                                    <h3 className="text-2xl font-extrabold text-[#173e33]">{title}</h3>
+                                    <p className="mt-3 leading-8 text-[#485a51]">{body}</p>
                                 </div>
                             </article>
                         ))}
@@ -475,24 +436,24 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
             </section>
 
             <section id="mission" className="bg-white">
-                <div className="mx-auto grid max-w-7xl gap-5 px-5 py-16 md:grid-cols-2 md:px-8">
-                    <article className="rounded-md border border-[#ded6c3] p-7">
-                        <p className="text-sm font-bold text-[#8d7330]">{t.missionTitle as string}</p>
-                        <p className="mt-4 text-lg leading-9 text-[#55565c]">{t.mission as string}</p>
+                <div className="mx-auto grid max-w-7xl gap-5 px-5 py-10 md:py-14 md:grid-cols-2 md:px-8">
+                    <article className="rounded-xl border border-[#d3dfd2] p-7">
+                        <p className="text-sm font-bold text-[#476647]">{t.missionTitle as string}</p>
+                        <p className="mt-4 text-lg leading-9 text-[#485a51]">{t.mission as string}</p>
                     </article>
-                    <article className="rounded-md border border-[#ded6c3] p-7">
-                        <p className="text-sm font-bold text-[#8d7330]">{t.visionTitle as string}</p>
-                        <p className="mt-4 text-lg leading-9 text-[#55565c]">{t.vision as string}</p>
+                    <article className="rounded-xl border border-[#d3dfd2] p-7">
+                        <p className="text-sm font-bold text-[#476647]">{t.visionTitle as string}</p>
+                        <p className="mt-4 text-lg leading-9 text-[#485a51]">{t.vision as string}</p>
                     </article>
                 </div>
             </section>
 
-            <section id="goals" className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+            <section id="goals" className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                 <div className="grid gap-8 md:grid-cols-[0.7fr_1.3fr]">
-                    <h2 className="text-3xl font-extrabold text-[#151827]">{t.goalsTitle as string}</h2>
+                    <h2 className="text-3xl font-extrabold text-[#173e33]">{t.goalsTitle as string}</h2>
                     <div className="grid gap-3">
                         {(t.goals as string[]).map((goal) => (
-                            <div key={goal} className="flex items-start gap-3 rounded-md border border-[#ded6c3] bg-white p-4">
+                            <div key={goal} className="flex items-start gap-3 rounded-xl border border-[#d3dfd2] bg-white p-4">
                                 <Check size={20} className="mt-1 shrink-0 text-[#2e7d63]" aria-hidden="true" />
                                 <p className="leading-7 text-[#42444c]">{goal}</p>
                             </div>
@@ -502,11 +463,11 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
             </section>
 
             <section id="sign-contract" className="mx-auto max-w-7xl px-5 py-12 md:px-8">
-                <div className="rounded-xl border border-[#ded6c3] bg-[#fdfcf8] p-6 md:p-8">
-                    <h2 className="text-2xl font-bold text-[#151827]">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
-                    <p className="mt-3 leading-8 text-[#55565c]">{locale === "ar" ? "حلّل العقد وصغ مسودته هنا، ثم أرسل النسخة النهائية التي اعتمدتها للتوقيع الإلكتروني عبر منصتنا الشقيقة. لا يتم نقل مستنداتك أو حسابك تلقائياً." : "Review and draft here, then send your approved final version for electronic signature through our sister platform. Documents and accounts are not transferred automatically."}</p>
+                <div className="rounded-xl border border-[#d3dfd2] bg-[#fbfaf5] p-6 md:p-8">
+                    <h2 className="text-2xl font-bold text-[#173e33]">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
+                    <p className="mt-3 leading-8 text-[#485a51]">{locale === "ar" ? "حلّل العقد وصغ مسودته هنا، ثم أرسل النسخة النهائية التي اعتمدتها للتوقيع الإلكتروني عبر منصتنا الشقيقة. لا يتم نقل مستنداتك أو حسابك تلقائياً." : "Review and draft here, then send your approved final version for electronic signature through our sister platform. Documents and accounts are not transferred automatically."}</p>
                     <div className="mt-5 flex flex-wrap gap-3">
-                        <a href="/legal-resources#wg3-handoff" className="inline-flex min-h-12 items-center rounded-lg bg-[#1a1a2e] px-5 py-3 font-bold text-white">
+                        <a href="/legal-resources#wg3-handoff" className="inline-flex min-h-12 items-center rounded-lg bg-[#224d3e] px-5 py-3 font-bold text-white">
                             {locale === "ar" ? "جهّز ملفك للتوقيع" : "Prepare a PDF for signing"}
                         </a>
                         <a href="https://wg3.wasfai.com" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-lg border px-5 py-3 font-bold">
@@ -516,31 +477,31 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
-            <section id="pricing" className="bg-[#fdfcf8]">
-                <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+            <section id="pricing" className="bg-[#fbfaf5]">
+                <div className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                     <div className="max-w-3xl">
-                        <p className="text-sm font-bold text-[#8d7330]">{t.pricingTitle as string}</p>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#151827] md:text-4xl">
+                        <p className="text-sm font-bold text-[#476647]">{t.pricingTitle as string}</p>
+                        <h2 className="mt-3 text-3xl font-extrabold text-[#173e33] md:text-4xl">
                             {t.pricingIntro as string}
                         </h2>
                     </div>
-                    <div className="mt-9 grid gap-4 lg:grid-cols-4">
+                    <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         {plans[locale].map((plan) => (
                             <article
                                 key={plan.id}
-                                className={`rounded-md border p-6 ${
+                                className={`rounded-xl border p-6 ${
                                     plan.featured
-                                        ? "border-[#c9a84c] bg-[#1a1a2e] text-white shadow-lg"
-                                        : "border-[#ded6c3] bg-white text-[#151827]"
+                                        ? "border-[#96b29a] bg-[#e4efe1] text-[#173e33] shadow-sm"
+                                        : "border-[#d3dfd2] bg-white text-[#173e33]"
                                 }`}
                             >
-                                <p className={`text-sm font-bold ${plan.featured ? "text-[#c9a84c]" : "text-[#8d7330]"}`}>
+                                <p className={`text-sm font-bold ${plan.featured ? "text-[#375b40]" : "text-[#476647]"}`}>
                                     {plan.body}
                                 </p>
                                 <h3 className="mt-2 text-2xl font-extrabold">{plan.name}</h3>
                                 <div className="mt-5">
                                     <span className="text-3xl font-extrabold">{plan.price}</span>
-                                    <span className={`mx-2 text-sm ${plan.featured ? "text-white/70" : "text-[#666]"}`}>
+                                    <span className={`mx-2 text-sm ${plan.featured ? "text-[#495c50]" : "text-[#666]"}`}>
                                         {plan.cadence}
                                     </span>
                                 </div>
@@ -549,10 +510,10 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                                         <li key={feature} className="flex items-start gap-2 text-sm leading-6">
                                             <Check
                                                 size={16}
-                                                className={`mt-1 shrink-0 ${plan.featured ? "text-[#c9a84c]" : "text-[#2e7d63]"}`}
+                                                className={`mt-1 shrink-0 ${plan.featured ? "text-[#375b40]" : "text-[#2e7d63]"}`}
                                                 aria-hidden="true"
                                             />
-                                            <span className={plan.featured ? "text-white/85" : "text-[#4d4f57]"}>
+                                            <span className={plan.featured ? "text-[#314b3c]" : "text-[#4d4f57]"}>
                                                 {feature}
                                             </span>
                                         </li>
@@ -564,7 +525,7 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                                     label={
                                         plan.id === "explorer"
                                             ? (t.freeCta as string)
-                                            : (t.choose as string)
+                                            : plan.id === "enterprise" ? t.contact : t.choose
                                     }
                                 />
                             </article>
@@ -573,18 +534,23 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
-            <section className="bg-[#1a1a2e] text-white">
+            <section className="bg-[#224d3e] text-white">
                 <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-12 md:flex-row md:items-center md:justify-between md:px-8">
                     <h2 className="max-w-3xl text-3xl font-extrabold">{t.finalTitle as string}</h2>
                     <Link
                         href={localizedAppPath(locale, "/login?callbackUrl=/assistant")}
-                        className="inline-flex items-center justify-center gap-2 rounded-md bg-white px-5 py-3 text-sm font-bold text-[#1a1a2e] transition hover:bg-[#f2ead7]"
+                        className="inline-flex items-center justify-center gap-2 rounded-md bg-white px-5 py-3 text-sm font-bold text-[#224d3e] transition hover:bg-[#edf3e6]"
                     >
                         {t.finalCta as string}
                         <Icon size={16} aria-hidden="true" />
                     </Link>
                 </div>
             </section>
+            <footer className="mx-auto flex max-w-7xl flex-wrap gap-x-6 px-5 py-3 text-sm font-bold">
+                <Link href={localizedPath(locale, "/terms")}>{locale === "ar" ? "شروط الاستخدام" : "Terms of Use"}</Link>
+                <Link href={localizedPath(locale, "/privacy")}>{locale === "ar" ? "سياسة الخصوصية" : "Privacy Policy"}</Link>
+                <Link href={localizedPath(locale, "/contact")}>{t.contact}</Link>
+            </footer>
         </main>
     );
 }

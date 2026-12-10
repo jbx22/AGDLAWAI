@@ -6,7 +6,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#fdfcf8",
-  "theme_color": "#1a1a2e",
+  "theme_color": "#f7f8ef",
   "lang": "ar",
   "dir": "rtl",
   "categories": ["legal", "business", "productivity"],

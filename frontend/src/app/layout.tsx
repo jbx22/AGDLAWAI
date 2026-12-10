@@ -13,7 +13,7 @@ export const metadata: Metadata = {
             { url: "/icon.svg", type: "image/svg+xml" },
             { url: "/favicon.ico" },
         ],
-        apple: "/apple-touch-icon.png",
+        apple: "/icons/icon-192.png",
     },
     openGraph: {
         type: "website",
@@ -48,7 +48,7 @@ export default function RootLayout({
     return (
         <html lang="en" dir="ltr" suppressHydrationWarning>
             <head>
-                <meta name="theme-color" content="#1a1a2e" />
+                <meta name="theme-color" content="#f7f8ef" />
                 <meta
                     name="viewport"
                     content="width=device-width, initial-scale=1, viewport-fit=cover"

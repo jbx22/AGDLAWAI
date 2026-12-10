@@ -137,9 +137,9 @@ export default function SignupPage() {
 
     if (success) {
         return (
-            <div className="min-h-dvh bg-white flex items-start justify-center px-6 pt-32 md:pt-40 pb-10 relative" dir={dir} lang={locale}>
+            <div className="account-entry min-h-dvh flex items-start justify-center px-4 pt-24 md:pt-32 pb-10 relative" dir={dir} lang={locale}>
                 <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
-                    <SiteLogo size="md" className="md:text-4xl" asLink />
+                    <SiteLogo size="md" className="md:text-4xl" asLink href={locale === "en" ? "/en" : "/"} />
                 </div>
                 <div className="w-full max-w-md">
                     <div className="bg-white border border-gray-200 rounded-2xl p-10 text-center shadow-sm">
@@ -156,14 +156,14 @@ export default function SignupPage() {
     }
 
     return (
-        <div className="min-h-dvh bg-white flex items-start justify-center px-6 pt-32 md:pt-40 pb-10 relative" dir={dir} lang={locale}>
+        <div className="account-entry min-h-dvh flex items-start justify-center px-4 pt-24 md:pt-32 pb-10 relative" dir={dir} lang={locale}>
             <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
-                <SiteLogo size="md" className="md:text-4xl" asLink />
+                <SiteLogo size="md" className="md:text-4xl" asLink href={locale === "en" ? "/en" : "/"} />
             </div>
             <div className="w-full max-w-md">
-                <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-4">
-                    <div className="flex justify-between items-center gap-4 mb-6">
-                        <h2 className="text-2xl font-serif text-start">{t.title}</h2>
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 sm:p-8 mb-4 shadow-sm">
+                    <div className="flex justify-between flex-wrap items-center gap-2 mb-6">
+                        <h1 className="text-2xl font-bold text-start">{t.title}</h1>
                         <div className="bg-gray-100 p-1 rounded-md flex text-xs font-medium">
                             <Link href={loginHref} className="px-3 py-1 text-gray-500 hover:text-gray-900">
                                 {t.login}
@@ -211,18 +211,18 @@ export default function SignupPage() {
 
                         {error && <div role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
 
-                        <Button type="submit" disabled={loading} className="w-full bg-black hover:bg-gray-900 text-white">
+                        <Button type="submit" disabled={loading} className="w-full bg-primary hover:bg-primary/90 text-white">
                             {loading ? t.loading : t.submit}
                         </Button>
                     </form>
 
                     <div className="mt-4 text-center text-xs text-gray-500">
                         {t.termsStart}{" "}
-                        <Link href="https://agdlawai.com/terms" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        <Link href={locale === "en" ? "/en/terms" : "/terms"} className="text-blue-600 hover:underline">
                             {t.terms}
                         </Link>{" "}
                         {t.and}{" "}
-                        <Link href="https://agdlawai.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        <Link href={locale === "en" ? "/en/privacy" : "/privacy"} className="text-blue-600 hover:underline">
                             {t.privacy}
                         </Link>
                     </div>

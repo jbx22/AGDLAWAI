@@ -95,7 +95,7 @@ export default function LegalResourcesPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <header><h1 className="text-2xl font-bold text-[#151827]">المصادر القانونية ومواعيد العقود</h1>
       <p className="mt-2 text-sm text-gray-600">Legal resources and contract deadlines</p></header>
-      {(trialEnabled && profile?.tier === "Free") && <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تفعيل باقة المستكشف المجانية</h2><p className="mt-2 text-sm">خمسة طلبات ذكاء اصطناعي شهرياً بعد التحقق من بريد حسابك. لا يلزم الدفع.</p>
+      {(trialEnabled && profile?.tier === "Free") && <section id="explorer-trial" className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تفعيل باقة المستكشف المجانية</h2><p className="mt-2 text-sm">خمسة طلبات ذكاء اصطناعي شهرياً بعد التحقق من بريد حسابك. لا يلزم الدفع.</p>
         <button type="button" disabled={trialBusy} onClick={()=>trial("send")} className="mt-3 min-h-12 rounded-lg border px-4">إرسال رمز التحقق</button>
         {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">تفعيل</button></div>}
       </section>}
