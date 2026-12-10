@@ -32,7 +32,7 @@ const labels = {
 } as const;
 
 /** Auth.js sends OAuth errors to /login. Restore the initiating language, form and return link. */
-export function useAccountEntry(entry: Entry) {
+export function useAccountEntry(entry: Entry, submitting = false) {
     const router = useRouter();
     const pathname = usePathname();
     const { status } = useSession();
@@ -66,8 +66,8 @@ export function useAccountEntry(entry: Entry) {
 
     const callbackUrl = destination ?? "/assistant";
     useEffect(() => {
-        if (query && status === "authenticated") router.replace(callbackUrl);
-    }, [query, status, callbackUrl, router]);
+        if (query && !submitting && status === "authenticated") window.location.replace(callbackUrl);
+    }, [query, status, callbackUrl, submitting]);
 
     const locale: Locale = pathname?.startsWith("/en/") || query?.get("lang") === "en" ? "en" : "ar";
     const prefix = locale === "en" ? "/en" : "";
@@ -75,6 +75,7 @@ export function useAccountEntry(entry: Entry) {
     return {
         locale,
         callbackUrl,
+        ready: query !== null,
         formHref: prefix + "/" + entry + suffix,
         alternateHref: prefix + (entry === "login" ? "/signup" : "/login") + suffix,
         oauthError: query?.get("error") ?? null,

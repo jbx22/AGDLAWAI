@@ -22,11 +22,42 @@ async function assertArabicFont(page, selector) {
     }
 }
 
-export async function exerciseUI(origin,cookies,projectId,chatId,google,sql) {
+async function exercisePasswordLogin(browser, origin, credentials) {
+    for (const [login, callback, target] of [
+        ["/login", "/login", "/assistant"],
+        ["/en/login", "/en/subscription?plan=business", "/en/subscription?plan=business"],
+    ]) {
+        const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+        try {
+            const page = await context.newPage();
+            await page.goto(origin + login + "?callbackUrl=" + encodeURIComponent(callback));
+            await page.locator("#email").fill(credentials.email);
+            await page.locator("#password").fill("incorrect-fixture-password");
+            await page.locator('button[type="submit"]').tap();
+            await page.locator('form [role="alert"]').waitFor();
+            // Autofill can change the DOM value without firing a React change event.
+            await page.locator("#password").evaluate((input, password) => { input.value = password; }, credentials.password);
+            await page.locator('button[type="submit"]').tap();
+            await page.waitForURL(origin + target);
+            const session = await (await context.request.get(origin + "/api/auth/session")).json();
+            assert.equal(session.user?.email, credentials.email);
+            if (target === "/assistant") {
+                await page.locator("#workspace-sidebar").waitFor({state:"attached"});
+                await page.goto(origin + "/login?callbackUrl=" + encodeURIComponent("/api/auth/session"));
+                await page.waitForURL(origin + "/assistant");
+            }
+        } finally {
+            await context.close();
+        }
+    }
+}
+
+export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials) {
     const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
     const {chromium}=require("playwright-core");
     const browser=await chromium.launch({channel:"chrome",headless:true});
     try {
+        await exercisePasswordLogin(browser,origin,credentials);
         await exerciseGoogleAuth(browser,origin,google,sql);
         const context=await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
         await context.addCookies([...cookies.values()].map(pair=>{

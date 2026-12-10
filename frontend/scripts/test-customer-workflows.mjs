@@ -78,7 +78,7 @@ async function signIn() {
     const logged=await request("/api/auth/callback/credentials",{method:"POST",body:new URLSearchParams({email,password,csrfToken,callbackUrl:origin})});
     assert.ok([200,302,303].includes(logged.status));
     assert.equal((await (await request("/api/auth/session")).json()).user?.email,email);
-    return {user,request,cookies};
+    return {user,request,cookies,email};
 }
 function json(method,data) { return {method,headers:{"content-type":"application/json"},body:JSON.stringify(data)}; }
 try {
@@ -157,7 +157,7 @@ try {
     assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
     const {exerciseUI}=await import("./test-integration-ui.mjs");
-    await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql);
+    await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql,{email:owner.email,password});
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
     const team=await owner.request("/api/projects/"+project.id+"/chat",json("POST",{

@@ -1,6 +1,6 @@
 "use client";
-import React, { createContext, useContext, ReactNode } from "react";
-import { signIn, signOut as nextAuthSignOut, useSession } from "next-auth/react";
+import React, { createContext, useContext, useMemo, ReactNode } from "react";
+import { signOut as nextAuthSignOut, useSession } from "next-auth/react";
 
 interface User {
   id: string;
@@ -18,7 +18,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: session, status } = useSession();
-  const user = session?.user ? { id: session.user.id as string, email: session.user.email as string } : null;
+  const id = session?.user?.id;
+  const email = session?.user?.email;
+  const user = useMemo(() => id && email ? { id, email } : null, [id, email]);
 
   const signOutFn = async () => {
     await nextAuthSignOut({ callbackUrl: "/login" });

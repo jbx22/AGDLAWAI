@@ -39,11 +39,12 @@ const API_BASE =
     process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
 
 async function getAuthHeader(): Promise<Record<string, string>> {
-  if (typeof window === "undefined") return {};
+  // The same-origin Next.js routes verify the existing Auth.js session cookie.
+  if (typeof window === "undefined" || new URL(API_BASE, window.location.href).origin === window.location.origin) return {};
   const { getSession } = await import("next-auth/react");
-  const session = await getSession();
+  const session = await getSession({ broadcast: false });
   if (!session?.user?.id) return {};
-  // Create a simple JWT-like token for API auth
+  // Preserve the header used by deployments with a separate API origin.
   const token = btoa(JSON.stringify({ userId: session.user.id, email: session.user.email }));
   return { Authorization: `Bearer ${token}` };
 }

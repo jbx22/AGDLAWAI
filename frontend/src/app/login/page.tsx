@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { GoogleAccountAction, useAccountEntry } from "@/components/google-account-action";
 import { SiteLogo } from "@/components/site-logo";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,9 @@ const copy = {
         submit: "تسجيل الدخول",
         loading: "جار تسجيل الدخول...",
         invalid: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
-        failed: "حدث خطأ أثناء تسجيل الدخول",
+        failed: "تعذر إكمال تسجيل الدخول. تحقق من الاتصال وحاول مجدداً.",
+        session: "تعذر حفظ جلسة الدخول. اسمح بملفات تعريف الارتباط لهذا الموقع ثم حاول مجدداً.",
+        help: "هل تحتاج إلى مساعدة في الدخول؟",
         notice:
             "AGD LAW AI خدمة تجريبية حالياً. يرجى عدم رفع أو تخزين مستندات حساسة أو سرية أو محمية بامتياز مهني أو تحتوي على بيانات شخصية.",
     },
@@ -36,40 +37,49 @@ const copy = {
         submit: "Sign in",
         loading: "Signing in...",
         invalid: "Email or password is incorrect",
-        failed: "Something went wrong while signing in",
+        failed: "Sign-in could not finish. Check your connection and try again.",
+        session: "Your browser could not keep the sign-in session. Allow cookies for this site and try again.",
+        help: "Need help signing in?",
         notice:
             "AGD LAW AI is currently a demo service. Please do not upload or store sensitive, confidential, privileged, or personally identifiable documents.",
     },
 } as const;
 
 export default function LoginPage() {
-    const router = useRouter();
-    const entry = useAccountEntry("login");
-    const { locale, callbackUrl, alternateHref: signupHref } = entry;
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const entry = useAccountEntry("login", loading || error !== null);
+    const { locale, callbackUrl, alternateHref: signupHref } = entry;
 
     const dir = locale === "ar" ? "rtl" : "ltr";
     const t = copy[locale];
 
-    const handleLogin = async (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (loading || !entry.ready) return;
+        const fields = new FormData(e.currentTarget);
+        const email = String(fields.get("email") ?? "").trim();
+        const password = String(fields.get("password") ?? "");
         setLoading(true);
         setError(null);
         try {
             const result = await signIn("credentials", { email, password, redirect: false, redirectTo: callbackUrl });
-            if (!result?.ok || result.error) {
+            if (result?.error === "CredentialsSignin") {
                 setError(t.invalid);
+            } else if (!result?.ok || result.error) {
+                setError(t.failed);
             } else {
-                router.replace(callbackUrl);
+                const session = await getSession({ broadcast: false });
+                if (session?.user?.id && session.user.email?.toLowerCase() === email.toLowerCase()) {
+                    window.location.replace(callbackUrl);
+                    return;
+                }
+                setError(t.session);
             }
         } catch {
             setError(t.failed);
-        } finally {
-            setLoading(false);
         }
+        setLoading(false);
     };
 
     return (
@@ -91,7 +101,7 @@ export default function LoginPage() {
                         </div>
                     </div>
                     <GoogleAccountAction {...entry} entry="login" disabled={loading} />
-                    <form onSubmit={handleLogin} className="space-y-4">
+                    <form method="post" onSubmit={handleLogin} className="space-y-4">
                         <div className="text-start">
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.email}
@@ -99,8 +109,7 @@ export default function LoginPage() {
                             <Input
                                 id="email"
                                 type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
+                                name="email"
                                 placeholder={t.emailPlaceholder}
                                 autoComplete="email"
                                 required
@@ -116,8 +125,7 @@ export default function LoginPage() {
                             <Input
                                 id="password"
                                 type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                name="password"
                                 placeholder={t.passwordPlaceholder}
                                 autoComplete="current-password"
                                 required
@@ -126,9 +134,12 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        {error && <div role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
+                        {error && <div role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
+                            <p>{error}</p>
+                            <Link href={locale === "en" ? "/en/contact" : "/contact"} className="font-semibold underline">{t.help}</Link>
+                        </div>}
 
-                        <Button type="submit" disabled={loading} className="w-full mt-5 bg-primary hover:bg-primary/90 text-white">
+                        <Button type="submit" disabled={loading || !entry.ready} className="w-full mt-5 bg-primary hover:bg-primary/90 text-white">
                             {loading ? t.loading : t.submit}
                         </Button>
                     </form>
