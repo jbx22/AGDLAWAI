@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverQueries } from "@/db";
 import { adminIp, requireAdmin, writeAdminLog } from "@/lib/admin";
+import { BILLING_PLANS } from "@/lib/billing/plans";
 import { errorToResponse } from "@/lib/http-error";
 
 const STATUSES = new Set(["active", "suspended"]);
@@ -84,7 +85,7 @@ export async function PATCH(
         );
       }
       update.tier = tier;
-      if (tier !== targetProfile?.tier) update.monthly_ai_limit = tier === "Founder Pro" ? 500 : null;
+      if (tier !== targetProfile?.tier) update.monthly_ai_limit = tier === "Founder Pro" ? BILLING_PLANS.founder_pro.monthlyAiRequests : null;
     }
     if ("messageCreditsUsed" in body) {
       const credits = Number(body.messageCreditsUsed);

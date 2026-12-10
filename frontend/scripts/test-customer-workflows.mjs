@@ -64,11 +64,11 @@ const server = spawn(process.execPath,["--import","./scripts/fixtures/google-dis
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
     AGD_OLLAMA_URL:"http://127.0.0.1:"+localModel.address().port,AGD_OLLAMA_MODEL:"ci-model"
 }});
-async function signIn() {
+async function signIn(tier = "Explorer") {
     const email = randomUUID()+"@example.invalid", salt = randomBytes(16).toString("hex");
     const hash = "scrypt:"+scryptSync(password,salt,64).toString("hex");
     const [user] = await sql`insert into users(email,password_hash,password_salt) values(${email},${hash},${salt}) returning id`;
-    await sql`insert into user_profiles(user_id,tier) values(${user.id},'Explorer')`;
+    await sql`insert into user_profiles(user_id,tier) values(${user.id},${tier})`;
     const cookies = new Map();
     const request = async(path,options={}) => {
         const res = await fetch(origin+path,{...options,redirect:"manual",headers:{
@@ -95,12 +95,17 @@ try {
     }
     assert.ok(ready,"Next.js startup");
     for(const path of ["/api/clause-review","/api/integrations/drive","/api/review-jobs"]) assert.equal((await fetch(origin+path)).status,401,path);
-    const owner=await signIn(), other=await signIn();
+    const owner=await signIn("Business"), other=await signIn("Business");
     const clause={provider:"ollama",excerpt:"Synthetic payment clause",instruction:"Clarify timing",consent:true};
     assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,consent:false}))).status,400);
     const revision=await owner.request("/api/clause-review",json("POST",clause));
     assert.equal(revision.status,200);assert.equal((await revision.json()).suggestion,"Synthetic proposed clause.");
     assert.equal(providerCalls,1);
+    const explorer = await signIn();
+    for (const expected of [200, 200, 402]) {
+        const response = await explorer.request("/api/clause-review", json("POST", clause));
+        assert.equal(response.status, expected, "Explorer monthly limit");
+    }
     const [usage]=await sql`select message_credits_used from user_profiles where user_id=${owner.user.id}`;assert.equal(usage.message_credits_used,1);
     assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,provider:"openrouter",model:"vendor/model"}))).status,402);
     assert.equal((await owner.request("/api/user/api-keys/openrouter",json("PUT",{apiKey:"synthetic-test-only"}))).status,200);
@@ -205,10 +210,28 @@ try {
     }
     const status = await (await owner.request("/api/billing/status")).json();
     assert.equal(status.invoices.length,1);
-    assert.equal(status.invoices[0].amount,11000);
+    assert.equal(status.invoices[0].amount,9900);
     assert.equal(status.invoices[0].reference,invoiceId);
     assert.equal(status.status,"active");
     assert.deepEqual((await (await other.request("/api/billing/status")).json()).invoices,[]);
+    async function purchaseFounder(customer) {
+        const invoice = await customer.request("/api/billing/moyasar/checkout", {
+            method: "POST", body: new URLSearchParams({ plan: "founder_pro", locale: "en" }),
+        });
+        const location = new URL(invoice.headers.get("location"));
+        assert.equal(location.hostname, "fixture.invalid");
+        const id = location.pathname.split("/").pop();
+        const callback = await customer.request("/api/billing/moyasar/callback", json("POST", { id }));
+        assert.equal(callback.status, 200);
+        const [profile] = await sql`select tier, monthly_ai_limit from user_profiles where user_id = ${customer.user.id}`;
+        assert.equal(profile.tier, "Founder Pro");
+        return profile.monthly_ai_limit;
+    }
+    assert.equal(await purchaseFounder(owner), 110);
+    const oldFounder = await signIn("Founder Pro");
+    assert.equal(await purchaseFounder(oldFounder), null);
+    await sql`update user_profiles set monthly_ai_limit = 500 where user_id = ${oldFounder.user.id}`;
+    assert.equal(await purchaseFounder(oldFounder), 500);
     await exerciseProjectWorkflowUI(origin, owner.cookies, project.id);
     for (const template of BUILT_IN_WORKFLOWS) {
         if (template.type === "tabular") {

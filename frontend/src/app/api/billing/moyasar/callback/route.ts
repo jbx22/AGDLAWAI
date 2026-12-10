@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { subscriptions, userProfiles } from "@/db/schema";
-import { getBillingPlan } from "@/lib/billing/plans";
+import { getBillingPlan, paidInvoiceTerms } from "@/lib/billing/plans";
 import { and, eq, sql } from "drizzle-orm";
 
 type MoyasarCallback = {
@@ -49,10 +49,12 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
     const plan = getBillingPlan(planId);
     const userId = payload?.metadata?.user_id;
     if (!payload?.id || payload.status !== "paid" || !plan || !userId ||
-        plan.id !== planId || plan.amountHalalas <= 0 ||
-        payload.amount !== plan.amountHalalas || payload.currency !== "SAR") {
+        plan.id !== planId || payload.currency !== "SAR") {
         return false;
     }
+
+    const terms = paidInvoiceTerms(plan, payload.amount, payload.metadata?.monthly_ai_limit);
+    if (!terms) return false;
 
     // Sandbox payments never grant production access or appear in paid invoice history.
     if (process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_")) return true;
@@ -70,9 +72,15 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         const periodEnd = new Date();
         periodEnd.setMonth(periodEnd.getMonth() + 1);
         const updated = await tx.update(userProfiles)
-            .set({ tier: plan.tier, monthly_ai_limit: plan.id === "founder_pro" && String(payload.metadata?.monthly_ai_limit) === "500" ? 500 : null, updated_at: new Date() })
+            .set({
+                tier: plan.tier,
+                monthly_ai_limit: plan.id === "founder_pro"
+                    ? sql`case when ${userProfiles.tier} = 'Founder Pro' then ${userProfiles.monthly_ai_limit} else ${terms.limit}::integer end`
+                    : terms.limit,
+                updated_at: new Date(),
+            })
             .where(eq(userProfiles.user_id, userId))
-            .returning({ user_id: userProfiles.user_id });
+            .returning({ limit: userProfiles.monthly_ai_limit });
         if (updated.length !== 1) throw new Error("Payment account profile not found");
 
         await tx.insert(subscriptions).values({
@@ -82,10 +90,10 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
             plan_id: plan.id,
             tier: plan.tier,
             status: "paid",
-            amount_cents: plan.amountHalalas,
+            amount_cents: terms.amount,
             currency: "SAR",
             current_period_end: periodEnd,
-            metadata: { id: payload.id, status: payload.status, plan_id: plan.id, monthly_ai_limit: plan.id === "founder_pro" && String(payload.metadata?.monthly_ai_limit) === "500" ? 500 : null },
+            metadata: { id: payload.id, status: payload.status, plan_id: plan.id, monthly_ai_limit: updated[0].limit },
         });
         return true;
     });

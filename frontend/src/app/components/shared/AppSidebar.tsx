@@ -15,6 +15,7 @@ import {
     Shield,
     ShieldCheck,
 } from "lucide-react";
+import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
@@ -398,6 +399,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
             <div className="mt-auto">
                 {user && (
                     <div className="relative">
+                        <LogoutButton compact={!isOpen} className="w-full justify-start" />
                         <button
                             onClick={event => { event.stopPropagation(); setIsDropdownOpen(!isDropdownOpen); }}
                             aria-expanded={isDropdownOpen}

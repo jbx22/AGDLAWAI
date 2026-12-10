@@ -14,10 +14,13 @@ globalThis.fetch = async (input, init) => {
     assert.equal(request.headers.get("authorization"), "Basic " + Buffer.from("fixture-only:").toString("base64"));
     if (request.method === "POST" && url.pathname === "/v1/invoices") {
         const body = await request.json();
-        assert.equal(body.amount, 11000);
+        const plan = body.metadata.plan_id;
+        assert.ok(plan === "business" || plan === "founder_pro");
+        assert.equal(body.amount, plan === "business" ? 9900 : 49900);
+        if (plan === "founder_pro") assert.equal(body.metadata.monthly_ai_limit, "110");
         assert.equal(body.currency, "SAR");
         assert.equal(body.callback_url, origin + "/api/billing/moyasar/callback");
-        assert.equal(body.back_url, origin + "/en/subscription?plan=business");
+        assert.equal(body.back_url, origin + "/en/subscription?plan=" + plan);
         assert.equal(body.success_url, body.back_url + "&payment=pending");
         const id = randomUUID();
         const invoice = { ...body, id, url: "https://fixture.invalid/invoices/" + id, status: "paid" };

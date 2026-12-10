@@ -1,3 +1,4 @@
+import { monthlyPrice, monthlyRequests } from "@/lib/billing/plans";
 import Link from "next/link";
 import {
     ArrowLeft,
@@ -159,7 +160,7 @@ const plans = {
             cadence: "",
             body: "للمستقلين والطلاب والمستخدمين الجدد",
             features: [
-                "5 طلبات ذكاء اصطناعي شهرياً",
+                monthlyRequests("explorer", "ar"),
                 "شروح مبسطة للعقود بالذكاء الاصطناعي",
                 "تلخيص عقود عربي ↔ إنجليزي",
                 "مراجعة أساسية لعقود NDA",
@@ -170,11 +171,11 @@ const plans = {
         {
             id: "business",
             name: "الأعمال",
-            price: "110 ر.س",
+            price: monthlyPrice("business", "ar"),
             cadence: "شهرياً",
             body: "للشركات الناشئة والمتاجر والوكالات والمستشارين",
             features: [
-                "100 طلب ذكاء اصطناعي شهرياً",
+                monthlyRequests("business", "ar"),
                 "إنشاء العقود بالذكاء الاصطناعي",
                 "تحديد المخاطر المحتملة",
                 "دعم العقود العربية والإنجليزية",
@@ -187,11 +188,11 @@ const plans = {
         {
             id: "founder_pro",
             name: "المؤسس الاحترافية",
-            price: "370 ر.س",
+            price: monthlyPrice("founder_pro", "ar"),
             cadence: "شهرياً",
             body: "للمؤسسين والشركات الصغيرة والمتوسطة والشركات الدولية",
             features: [
-                "500 طلب ذكاء اصطناعي شهرياً للاشتراكات الجديدة",
+                monthlyRequests("founder_pro", "ar"),
                 "تحليل متقدم للمستندات",
                 "شرح بند ببند للعقود",
                 "اقتراحات تفاوض ذكية",
@@ -229,7 +230,7 @@ const plans = {
             cadence: "",
             body: "For freelancers, students, and first-time users",
             features: [
-                "5 AI requests/month",
+                monthlyRequests("explorer", "en"),
                 "Basic AI explanations",
                 "Arabic ↔ English contract summaries",
                 "Basic NDA review",
@@ -240,11 +241,11 @@ const plans = {
         {
             id: "business",
             name: "Business",
-            price: "SAR 110",
+            price: monthlyPrice("business", "en"),
             cadence: "/month",
             body: "For startups, consultants, ecommerce, and agencies",
             features: [
-                "100 AI requests/month",
+                monthlyRequests("business", "en"),
                 "AI contract drafting",
                 "Potential risk screening",
                 "Arabic + English contracts",
@@ -257,11 +258,11 @@ const plans = {
         {
             id: "founder_pro",
             name: "Founder Pro",
-            price: "SAR 370",
+            price: monthlyPrice("founder_pro", "en"),
             cadence: "/month",
             body: "For founders, SMEs, and cross-border businesses",
             features: [
-                "500 AI requests/month for new subscriptions",
+                monthlyRequests("founder_pro", "en"),
                 "Advanced document analysis",
                 "Clause-by-clause explanations",
                 "AI negotiation suggestions",
