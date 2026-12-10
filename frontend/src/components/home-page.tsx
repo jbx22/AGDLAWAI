@@ -4,6 +4,7 @@ import {
     ArrowRight,
     Check,
     FileSearch,
+    Search,
     Gavel,
     ShieldCheck,
     Languages,
@@ -311,7 +312,7 @@ function LanguageSwitcher({ locale }: { locale: Locale }) {
     return (
         <Link
             href={t.otherHref as string}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#c1d2c2] bg-white px-3 py-2 text-sm font-semibold text-[#224d3e] transition hover:bg-[#e8f0e6]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#c1d2c2] bg-white px-3 py-2 text-sm font-semibold text-forest transition hover:bg-[#e8f0e6]"
         >
             <Languages size={17} aria-hidden="true" />
             <span>{t.otherLabel as string}</span>
@@ -332,7 +333,7 @@ function SubscribeButton({
         return (
             <Link
                 href={plan.id === "enterprise" ? localizedPath(locale, "/contact?topic=enterprise") : localizedAppPath(locale, "/signup")}
-                className="mt-7 inline-flex w-full items-center justify-center rounded-xl border border-[#224d3e] px-4 py-3 text-sm font-bold text-[#224d3e] transition hover:bg-[#224d3e] hover:text-white"
+                className="mt-7 inline-flex w-full items-center justify-center rounded-xl border border-forest px-4 py-3 text-sm font-bold text-forest transition hover:bg-forest hover:text-white"
             >
                 {label}
             </Link>
@@ -344,8 +345,8 @@ function SubscribeButton({
             href={localizedPath(locale, `/subscription?plan=${plan.id}`)}
             className={`mt-7 inline-flex w-full items-center justify-center rounded-md px-4 py-3 text-sm font-bold transition ${
                 plan.featured
-                    ? "bg-[#bfdaba] text-[#173e33] hover:bg-[#a9cea8]"
-                    : "border border-[#224d3e] text-[#224d3e] hover:bg-[#224d3e] hover:text-white"
+                    ? "bg-secondary text-forest hover:bg-sage"
+                    : "border border-forest text-forest hover:bg-forest hover:text-white"
             }`}
         >
             {label}
@@ -359,8 +360,8 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
     const navTargets = ["#identity", "#how-it-works", "#mission", "#goals", "#pricing", localizedPath(locale, "/contact")];
 
     return (
-        <main className="public-page min-h-screen bg-[#f6f7f0] text-[#173e33]" dir={t.dir as string}>
-            <header className="border-b border-border bg-[#fbfaf5]">
+        <main className="public-page min-h-screen bg-paper text-forest" dir={t.dir as string}>
+            <header className="border-b border-border bg-paper">
                 <div className="public-bar mx-auto max-w-7xl">
                     <SiteLogo asLink size="sm" href={localizedPath(locale, "") || "/"} />
                     <HomeNavigation items={t.nav} targets={navTargets} locale={locale} />
@@ -376,30 +377,37 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                     <div className="min-w-0 text-start">
                         <h1 className="hero-heading font-extrabold">{t.title}</h1>
                         <p className="mt-4 max-w-xl text-base leading-8 text-[#40584d] md:text-lg md:leading-9">{t.intro}</p>
-                        <div className="mt-6 flex flex-wrap gap-3">
+                        <form action="/legal-resources#saudi-sources" method="get" role="search" className="legal-source-search">
+                            <label htmlFor="home-law-query" className="sr-only">{locale === "ar" ? "بحث في فهرس الأنظمة السعودية" : "Search the Saudi law index"}</label>
+                            <Search aria-hidden="true" size={20} />
+                            <input id="home-law-query" name="q" type="search" maxLength={180}
+                                placeholder={locale === "ar" ? "ابحث في فهرس الأنظمة السعودية…" : "Search the Saudi law index…"} />
+                            <button type="submit">{locale === "ar" ? "بحث" : "Search"}</button>
+                        </form>
+                        <div className="mt-4 flex flex-wrap gap-3">
                             <Link href={localizedAppPath(locale, "/signup")} className="action-primary">
                                 {t.signup}<Icon size={17} aria-hidden="true" />
                             </Link>
                             <Link href={localizedAppPath(locale, "/login")} className="action-outline">{t.login}</Link>
                         </div>
                     </div>
-                    <img src="/contract-desk.webp" alt="" width="1200" height="800" fetchPriority="high" className="hero-photo" />
+                    <img src="/poster-documents.webp" alt="" width="600" height="292" fetchPriority="high" className="hero-photo" />
                 </div>
             </section>
 
             <section className="mx-auto max-w-7xl px-5 py-4 md:px-8"><p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-slate-700">{locale === "ar" ? "المخرجات مولّدة بالذكاء الاصطناعي لأغراض معلوماتية ومساندة الأعمال، ولا تعد استشارة قانونية أو رأياً قانونياً معتمداً. راجع محامياً مرخصاً قبل اتخاذ قرار جوهري أو توقيع عقد." : "AI-generated information and draft assistance are not professional legal advice or a certified legal opinion. Consult licensed counsel before material decisions or signing."}</p></section>
             <section id="identity" className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
 
-                <h2 className="mt-3 max-w-3xl text-3xl font-extrabold text-[#173e33] md:text-4xl">
+                <h2 className="mt-3 max-w-3xl text-3xl font-extrabold text-forest md:text-4xl">
                     {t.identityTitle as string}
                 </h2>
                 <div className="pillar-grid mt-8 grid gap-4 md:grid-cols-3">
                     {(t.pillars as string[][]).map(([title, body], index) => {
                         const PillarIcon = [Gavel, ShieldCheck, FileSearch][index];
                         return (
-                            <article key={title} className="rounded-xl border border-[#d3dfd2] bg-white p-6">
+                            <article key={title} className="rounded-xl border border-border bg-white p-6">
                                 <PillarIcon size={24} className="mb-5 text-[#2e7d63]" aria-hidden="true" />
-                                <h3 className="text-xl font-bold text-[#173e33]">{title}</h3>
+                                <h3 className="text-xl font-bold text-forest">{title}</h3>
                                 <p className="mt-4 leading-8 text-[#485a51]">{body}</p>
                             </article>
                         );
@@ -407,17 +415,17 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
-            <section id="how-it-works" className="bg-[#fbfaf5]">
+            <section id="how-it-works" className="bg-paper">
                 <div className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                     <div className="max-w-3xl">
                         <p className="text-sm font-bold text-[#476647]">{t.howItWorksTitle as string}</p>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#173e33] md:text-4xl">
+                        <h2 className="mt-3 text-3xl font-extrabold text-forest md:text-4xl">
                             {t.howItWorksIntro as string}
                         </h2>
                     </div>
                     <div className="mt-9 grid gap-5 lg:grid-cols-2">
                         {(t.howItWorksItems as string[][]).map(([title, body], index) => (
-                            <article key={title} className="overflow-hidden rounded-xl border border-[#d3dfd2] bg-white">
+                            <article key={title} className="overflow-hidden rounded-xl border border-border bg-white">
                                 <div className="bg-[#e6eee2] p-4 md:p-6">
                                     <img loading="lazy"
                                         src={howItWorksImages[index]}
@@ -426,7 +434,7 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                                     />
                                 </div>
                                 <div className="p-6">
-                                    <h3 className="text-2xl font-extrabold text-[#173e33]">{title}</h3>
+                                    <h3 className="text-2xl font-extrabold text-forest">{title}</h3>
                                     <p className="mt-3 leading-8 text-[#485a51]">{body}</p>
                                 </div>
                             </article>
@@ -437,11 +445,11 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
 
             <section id="mission" className="bg-white">
                 <div className="mx-auto grid max-w-7xl gap-5 px-5 py-10 md:py-14 md:grid-cols-2 md:px-8">
-                    <article className="rounded-xl border border-[#d3dfd2] p-7">
+                    <article className="rounded-xl border border-border p-7">
                         <p className="text-sm font-bold text-[#476647]">{t.missionTitle as string}</p>
                         <p className="mt-4 text-lg leading-9 text-[#485a51]">{t.mission as string}</p>
                     </article>
-                    <article className="rounded-xl border border-[#d3dfd2] p-7">
+                    <article className="rounded-xl border border-border p-7">
                         <p className="text-sm font-bold text-[#476647]">{t.visionTitle as string}</p>
                         <p className="mt-4 text-lg leading-9 text-[#485a51]">{t.vision as string}</p>
                     </article>
@@ -450,10 +458,10 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
 
             <section id="goals" className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                 <div className="grid gap-8 md:grid-cols-[0.7fr_1.3fr]">
-                    <h2 className="text-3xl font-extrabold text-[#173e33]">{t.goalsTitle as string}</h2>
+                    <h2 className="text-3xl font-extrabold text-forest">{t.goalsTitle as string}</h2>
                     <div className="grid gap-3">
                         {(t.goals as string[]).map((goal) => (
-                            <div key={goal} className="flex items-start gap-3 rounded-xl border border-[#d3dfd2] bg-white p-4">
+                            <div key={goal} className="flex items-start gap-3 rounded-xl border border-border bg-white p-4">
                                 <Check size={20} className="mt-1 shrink-0 text-[#2e7d63]" aria-hidden="true" />
                                 <p className="leading-7 text-[#42444c]">{goal}</p>
                             </div>
@@ -463,11 +471,11 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
             </section>
 
             <section id="sign-contract" className="mx-auto max-w-7xl px-5 py-12 md:px-8">
-                <div className="rounded-xl border border-[#d3dfd2] bg-[#fbfaf5] p-6 md:p-8">
-                    <h2 className="text-2xl font-bold text-[#173e33]">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
+                <div className="rounded-xl border border-border bg-paper p-6 md:p-8">
+                    <h2 className="text-2xl font-bold text-forest">{locale === "ar" ? "من المراجعة إلى التوقيع مع وقّع WG3" : "From contract review to signing with WG3"}</h2>
                     <p className="mt-3 leading-8 text-[#485a51]">{locale === "ar" ? "حلّل العقد وصغ مسودته هنا، ثم أرسل النسخة النهائية التي اعتمدتها للتوقيع الإلكتروني عبر منصتنا الشقيقة. لا يتم نقل مستنداتك أو حسابك تلقائياً." : "Review and draft here, then send your approved final version for electronic signature through our sister platform. Documents and accounts are not transferred automatically."}</p>
                     <div className="mt-5 flex flex-wrap gap-3">
-                        <a href="/legal-resources#wg3-handoff" className="inline-flex min-h-12 items-center rounded-lg bg-[#224d3e] px-5 py-3 font-bold text-white">
+                        <a href="/legal-resources#wg3-handoff" className="inline-flex min-h-12 items-center rounded-lg bg-forest px-5 py-3 font-bold text-white">
                             {locale === "ar" ? "جهّز ملفك للتوقيع" : "Prepare a PDF for signing"}
                         </a>
                         <a href="https://wg3.wasfai.com" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-lg border px-5 py-3 font-bold">
@@ -477,11 +485,11 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
-            <section id="pricing" className="bg-[#fbfaf5]">
+            <section id="pricing" className="bg-paper">
                 <div className="mx-auto max-w-7xl px-5 py-10 md:py-14 md:px-8">
                     <div className="max-w-3xl">
                         <p className="text-sm font-bold text-[#476647]">{t.pricingTitle as string}</p>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#173e33] md:text-4xl">
+                        <h2 className="mt-3 text-3xl font-extrabold text-forest md:text-4xl">
                             {t.pricingIntro as string}
                         </h2>
                     </div>
@@ -491,8 +499,8 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                                 key={plan.id}
                                 className={`rounded-xl border p-6 ${
                                     plan.featured
-                                        ? "border-[#96b29a] bg-[#e4efe1] text-[#173e33] shadow-sm"
-                                        : "border-[#d3dfd2] bg-white text-[#173e33]"
+                                        ? "border-[#96b29a] bg-secondary text-forest shadow-sm"
+                                        : "border-border bg-white text-forest"
                                 }`}
                             >
                                 <p className={`text-sm font-bold ${plan.featured ? "text-[#375b40]" : "text-[#476647]"}`}>
@@ -534,12 +542,12 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </section>
 
-            <section className="bg-[#224d3e] text-white">
+            <section className="bg-forest text-white">
                 <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-12 md:flex-row md:items-center md:justify-between md:px-8">
                     <h2 className="max-w-3xl text-3xl font-extrabold">{t.finalTitle as string}</h2>
                     <Link
                         href={localizedAppPath(locale, "/login?callbackUrl=/assistant")}
-                        className="inline-flex items-center justify-center gap-2 rounded-md bg-white px-5 py-3 text-sm font-bold text-[#224d3e] transition hover:bg-[#edf3e6]"
+                        className="inline-flex items-center justify-center gap-2 rounded-md bg-white px-5 py-3 text-sm font-bold text-forest transition hover:bg-secondary"
                     >
                         {t.finalCta as string}
                         <Icon size={16} aria-hidden="true" />

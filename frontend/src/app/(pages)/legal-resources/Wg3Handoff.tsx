@@ -78,7 +78,7 @@ export function Wg3Handoff() {
       <label className="mt-4 block text-sm font-medium" htmlFor="wg3-pdf">ملف العقد النهائي (PDF، حتى 12 ميغابايت)</label>
       <input ref={fileInput} id="wg3-pdf" type="file" accept=".pdf,application/pdf" disabled={busy} className="mt-2 block w-full rounded-lg border p-3 text-sm" />
       <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={sendPdf} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">نقل الملف إلى وقّع</button>
+        <button type="button" disabled={busy} onClick={sendPdf} className="min-h-12 rounded-lg bg-forest px-4 text-white disabled:opacity-50">نقل الملف إلى وقّع</button>
         <a href={wg3Origin} rel="noreferrer" className="inline-flex min-h-12 items-center rounded-lg border px-4">فتح وقّع</a>
       </div>
       {message && <p role="status" className="mt-3 text-sm">{message}</p>}

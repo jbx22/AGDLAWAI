@@ -9,7 +9,7 @@ export function FirstPasswordForm({ recent, email }: { recent: boolean; email: s
   const [verify, setVerify] = useState(!recent);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const button = "min-h-12 rounded-lg bg-[#164842] px-4 text-white disabled:opacity-50";
+  const button = "min-h-12 rounded-lg bg-forest px-4 text-white disabled:opacity-50";
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;

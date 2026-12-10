@@ -1,7 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="64" fill="#1a1a2e"/>
-  <path d="M64 448L256 96L448 448H64Z" fill="#16213e" stroke="#c9a84c" stroke-width="8"/>
-  <path d="M140 448L256 200L372 448H140Z" fill="#1a1a2e" stroke="#c9a84c" stroke-width="6"/>
-  <path d="M216 288L256 240L296 288H216Z" fill="#c9a84c"/>
-  <text x="256" y="490" text-anchor="middle" fill="#c9a84c" font-size="32" font-family="sans-serif" font-weight="bold">AGD LAW AI</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>AGD Law AI</title>
+  <defs>
+    <g id="column">
+      <path d="M0 21h10l-1.6 3H7.7v28H2.3V24h-.7z" fill="#315f48"/>
+      <path d="M3 24h2v26H3z" fill="#9cb69b"/>
+      <path d="M0 20h10v2H0zM1 51h8v2H1z" fill="#487459"/>
+    </g>
+  </defs>
+  <path d="M3 18 32 4l29 14v3H3z" fill="#36674b"/>
+  <path d="M11 17 32 7l21 10z" fill="#719777"/>
+  <path d="m19 15 13-6 13 6z" fill="#4b7b57"/>
+  <path d="M4 18h56v2H4z" fill="#afc2a5"/>
+  <use href="#column" x="7"/><use href="#column" x="20"/><use href="#column" x="34"/><use href="#column" x="47"/>
+  <path d="M6 52h52v4H6z" fill="#608769"/>
+  <path d="M4 56h56v3H4z" fill="#315f48"/>
+  <path d="M1 59h62v2H1z" fill="#9ab297"/>
 </svg>

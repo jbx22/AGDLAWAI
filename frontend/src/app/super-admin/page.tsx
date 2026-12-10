@@ -157,12 +157,12 @@ function StatCard({
     return (
         <div className="rounded-lg border border-gray-200 bg-white p-4 transition hover:shadow-sm">
             <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium uppercase tracking-wider text-gray-500">
+                <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     {label}
                 </span>
                 <div
                     className={`flex h-8 w-8 items-center justify-center rounded-md ${
-                        color || "bg-gray-50 text-gray-500"
+                        color || "bg-gray-50 text-muted-foreground"
                     }`}
                 >
                     <Icon className="h-4 w-4" />
@@ -189,7 +189,7 @@ function SimpleBarChart({
     if (!data.length) {
         return (
             <div
-                className="flex items-center justify-center text-xs text-gray-400"
+                className="flex items-center justify-center text-xs text-muted-foreground"
                 style={{ height }}
             >
                 No data yet
@@ -215,7 +215,7 @@ function SimpleBarChart({
                                 backgroundColor: color,
                             }}
                         />
-                        <div className="absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white group-hover:block">
+                        <div className="absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-forest px-2 py-1 text-xs text-white group-hover:block">
                             {d.date || d.label}: {formatValue ? formatValue(v) : v}
                         </div>
                     </div>
@@ -475,7 +475,7 @@ export default function SuperAdminPage() {
             <div className="flex h-full min-h-[60vh] items-center justify-center">
                 <div className="flex flex-col items-center gap-3">
                     <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-gray-200 border-t-[#c9a84c]" />
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted-foreground">
                         Loading super admin panel…
                     </span>
                 </div>
@@ -499,7 +499,7 @@ export default function SuperAdminPage() {
                         <Button
                             type="button"
                             onClick={loadOverview}
-                            className="bg-black text-white hover:bg-gray-900"
+                            className="bg-forest text-white hover:bg-primary"
                         >
                             Retry
                         </Button>
@@ -537,7 +537,7 @@ export default function SuperAdminPage() {
                     <div className="mt-6 flex flex-wrap gap-3">
                         <Button
                             type="button"
-                            className="bg-black text-white hover:bg-gray-900"
+                            className="bg-forest text-white hover:bg-primary"
                             onClick={() =>
                                 signOut({ callbackUrl: "/login?callbackUrl=/super-admin" })
                             }
@@ -588,7 +588,7 @@ export default function SuperAdminPage() {
                     <div className="mt-6 flex flex-wrap gap-3">
                         <Button
                             type="button"
-                            className="bg-black text-white hover:bg-gray-900"
+                            className="bg-forest text-white hover:bg-primary"
                             onClick={() =>
                                 signOut({ callbackUrl: "/login?callbackUrl=/super-admin" })
                             }
@@ -609,33 +609,33 @@ export default function SuperAdminPage() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-900">
+        <div className="min-h-screen bg-paper">
             <div className="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-6">
                 {/* Header */}
                 <div className="mb-4 flex flex-col gap-3 md:mb-6 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
-                        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-gray-400">
-                            <ShieldCheck className="h-3.5 w-3.5 text-[#c9a84c]" />
+                        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                            <img src="/agd-logo.svg" width="32" height="32" alt="" />
                             AGD LAW AI Governance
                         </div>
-                        <h1 className="mt-1 text-xl font-bold text-white md:text-2xl">
+                        <h1 className="mt-1 text-xl font-bold text-forest md:text-2xl">
                             Super Admin Panel
                         </h1>
-                        <p className="mt-0.5 text-sm text-gray-400">
+                        <p className="mt-0.5 text-sm text-muted-foreground">
                             {overview.principal.email}
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 rounded-md border border-gray-700 bg-gray-800 px-3 py-1.5">
+                        <div className="flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5">
                             <div className="h-2 w-2 rounded-full bg-green-400" />
-                            <span className="text-xs font-medium text-gray-300">
+                            <span className="text-xs font-medium text-foreground">
                                 Super Admin
                             </span>
                         </div>
                         <button
                             onClick={loadOverview}
                             disabled={refreshing}
-                            className="rounded-md border border-gray-700 bg-gray-800 p-2 text-gray-400 transition hover:bg-gray-700 disabled:opacity-50"
+                            className="rounded-md border border-border bg-white p-2 text-muted-foreground transition hover:bg-secondary disabled:opacity-50"
                             title="Refresh"
                         >
                             <RefreshCw
@@ -644,7 +644,7 @@ export default function SuperAdminPage() {
                         </button>
                         <button
                             onClick={() => signOut({ callbackUrl: "/login" })}
-                            className="rounded-md border border-gray-700 bg-gray-800 p-2 text-gray-400 transition hover:bg-gray-700"
+                            className="rounded-md border border-border bg-white p-2 text-muted-foreground transition hover:bg-secondary"
                             title="Sign out"
                         >
                             <LogOut className="h-4 w-4" />
@@ -654,7 +654,7 @@ export default function SuperAdminPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => router.push("/admin")}
-                            className="hidden border-gray-700 text-gray-300 hover:bg-gray-700 md:inline-flex"
+                            className="hidden border-border text-foreground hover:bg-secondary md:inline-flex"
                         >
                             <LayoutDashboard className="mr-1.5 h-3.5 w-3.5" />
                             Admin panel
@@ -664,7 +664,7 @@ export default function SuperAdminPage() {
 
                 {/* Error banner */}
                 {error && (
-                    <div className="mb-4 rounded-lg border border-red-800 bg-red-900/30 p-3 text-sm text-red-300 md:mb-6">
+                    <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 md:mb-6">
                         <div className="flex items-start gap-2">
                             <X
                                 className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
@@ -677,7 +677,7 @@ export default function SuperAdminPage() {
 
                 {/* Tab bar */}
                 <div className="mb-4 overflow-x-auto md:mb-6">
-                    <div className="flex min-w-max gap-1 rounded-lg border border-gray-700 bg-gray-800 p-1">
+                    <div className="flex min-w-max gap-1 rounded-lg border border-border bg-white p-1">
                         {TABS.map((tab) => {
                             const Icon = tab.icon;
                             const isActive = activeTab === tab.id;
@@ -687,8 +687,8 @@ export default function SuperAdminPage() {
                                     onClick={() => setActiveTab(tab.id)}
                                     className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition md:px-4 md:text-sm ${
                                         isActive
-                                            ? "bg-[#c9a84c] text-gray-900 shadow-sm"
-                                            : "text-gray-400 hover:bg-gray-700 hover:text-gray-200"
+                                            ? "bg-secondary text-gray-900 shadow-sm"
+                                            : "text-muted-foreground hover:bg-secondary hover:text-forest"
                                     }`}
                                 >
                                     <Icon className="h-3.5 w-3.5 md:h-4 md:w-4" />
@@ -771,20 +771,20 @@ export default function SuperAdminPage() {
 
                         {/* Charts */}
                         <div className="grid gap-4 md:grid-cols-2">
-                            <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                                <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                            <div className="rounded-lg border border-border bg-white p-4">
+                                <h3 className="mb-3 text-sm font-semibold text-forest">
                                     Revenue (30 days)
                                 </h3>
                                 <SimpleBarChart
                                     data={overview.revenuePerDay}
                                     height={160}
-                                    color="#c9a84c"
+                                    color="#426f52"
                                     valueKey="total"
                                     formatValue={(v) => money.format(v / 100)}
                                 />
                             </div>
-                            <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                                <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                            <div className="rounded-lg border border-border bg-white p-4">
+                                <h3 className="mb-3 text-sm font-semibold text-forest">
                                     New users (30 days)
                                 </h3>
                                 <SimpleBarChart
@@ -796,21 +796,21 @@ export default function SuperAdminPage() {
                         </div>
 
                         {/* Admin accounts quick view */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800">
-                            <div className="flex items-center justify-between border-b border-gray-700 px-4 py-3">
-                                <h3 className="text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white">
+                            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                                <h3 className="text-sm font-semibold text-forest">
                                     Admin accounts ({overview.admins.length})
                                 </h3>
                                 <button
                                     onClick={() => setActiveTab("admins")}
-                                    className="text-xs text-[#c9a84c] hover:underline"
+                                    className="text-xs text-forest hover:underline"
                                 >
                                     Manage →
                                 </button>
                             </div>
                             <div className="divide-y divide-gray-700">
                                 {overview.admins.length === 0 ? (
-                                    <div className="p-6 text-center text-sm text-gray-500">
+                                    <div className="p-6 text-center text-sm text-muted-foreground">
                                         No admin accounts yet
                                     </div>
                                 ) : (
@@ -820,14 +820,14 @@ export default function SuperAdminPage() {
                                             className="flex items-center justify-between px-4 py-2.5"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-700 text-sm font-medium text-gray-300">
+                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-sm font-medium text-foreground">
                                                     {(a.displayName || a.email || "?")[0].toUpperCase()}
                                                 </div>
                                                 <div>
-                                                    <div className="text-sm font-medium text-gray-200">
+                                                    <div className="text-sm font-medium text-forest">
                                                         {a.displayName || "Unnamed"}
                                                     </div>
-                                                    <div className="text-xs text-gray-400">
+                                                    <div className="text-xs text-muted-foreground">
                                                         {a.email}
                                                     </div>
                                                 </div>
@@ -836,8 +836,8 @@ export default function SuperAdminPage() {
                                                 <span
                                                     className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                                                         a.role === "super_admin"
-                                                            ? "bg-amber-900/50 text-amber-300"
-                                                            : "bg-blue-900/50 text-blue-300"
+                                                            ? "bg-amber-50 text-amber-800"
+                                                            : "bg-blue-50 text-blue-800"
                                                     }`}
                                                 >
                                                     {a.role.replace("_", " ")}
@@ -845,8 +845,8 @@ export default function SuperAdminPage() {
                                                 <span
                                                     className={`text-xs ${
                                                         a.accountStatus === "active"
-                                                            ? "text-green-400"
-                                                            : "text-red-400"
+                                                            ? "text-green-800"
+                                                            : "text-red-800"
                                                     }`}
                                                 >
                                                     {a.accountStatus}
@@ -859,21 +859,21 @@ export default function SuperAdminPage() {
                         </div>
 
                         {/* Recent audit events */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800">
-                            <div className="flex items-center justify-between border-b border-gray-700 px-4 py-3">
-                                <h3 className="text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white">
+                            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                                <h3 className="text-sm font-semibold text-forest">
                                     Recent audit events
                                 </h3>
                                 <button
                                     onClick={() => setActiveTab("audit")}
-                                    className="text-xs text-[#c9a84c] hover:underline"
+                                    className="text-xs text-forest hover:underline"
                                 >
                                     View all →
                                 </button>
                             </div>
                             <div className="divide-y divide-gray-700">
                                 {overview.auditLogs.length === 0 ? (
-                                    <div className="p-6 text-center text-sm text-gray-500">
+                                    <div className="p-6 text-center text-sm text-muted-foreground">
                                         No audit events yet
                                     </div>
                                 ) : (
@@ -881,18 +881,18 @@ export default function SuperAdminPage() {
                                         <div key={log.id} className="px-4 py-2.5">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="rounded bg-gray-700 px-1.5 py-0.5 text-xs font-medium text-gray-300">
+                                                    <span className="rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-foreground">
                                                         {log.action}
                                                     </span>
-                                                    <span className="text-xs text-gray-400">
+                                                    <span className="text-xs text-muted-foreground">
                                                         {log.entityType}
                                                     </span>
                                                 </div>
-                                                <span className="text-xs text-gray-500">
+                                                <span className="text-xs text-muted-foreground">
                                                     {new Date(log.createdAt).toLocaleString()}
                                                 </span>
                                             </div>
-                                            <div className="mt-0.5 text-xs text-gray-500">
+                                            <div className="mt-0.5 text-xs text-muted-foreground">
                                                 by {log.actorEmail || "System"}
                                             </div>
                                         </div>
@@ -909,9 +909,9 @@ export default function SuperAdminPage() {
                         {/* Create admin form */}
                         <form
                             onSubmit={createAdmin}
-                            className="rounded-lg border border-gray-700 bg-gray-800 p-4"
+                            className="rounded-lg border border-border bg-white p-4"
                         >
-                            <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                            <h3 className="mb-3 text-sm font-semibold text-forest">
                                 Create new admin account
                             </h3>
                             <div className="grid gap-3 md:grid-cols-5">
@@ -926,7 +926,7 @@ export default function SuperAdminPage() {
                                         }))
                                     }
                                     required
-                                    className="border-gray-600 bg-gray-700 text-gray-200 placeholder:text-gray-500 md:col-span-1"
+                                    className="border-input bg-secondary text-forest placeholder:text-muted-foreground md:col-span-1"
                                 />
                                 <Input
                                     placeholder="Display name"
@@ -937,7 +937,7 @@ export default function SuperAdminPage() {
                                             displayName: e.target.value,
                                         }))
                                     }
-                                    className="border-gray-600 bg-gray-700 text-gray-200 placeholder:text-gray-500 md:col-span-1"
+                                    className="border-input bg-secondary text-forest placeholder:text-muted-foreground md:col-span-1"
                                 />
                                 <div className="relative md:col-span-1">
                                     <Input
@@ -952,12 +952,12 @@ export default function SuperAdminPage() {
                                             }))
                                         }
                                         required
-                                        className="border-gray-600 bg-gray-700 text-gray-200 placeholder:text-gray-500"
+                                        className="border-input bg-secondary text-forest placeholder:text-muted-foreground"
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200"
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-forest"
                                     >
                                         {showPassword ? (
                                             <EyeOff className="h-4 w-4" />
@@ -974,7 +974,7 @@ export default function SuperAdminPage() {
                                             role: e.target.value as Role,
                                         }))
                                     }
-                                    className="h-10 rounded-md border border-gray-600 bg-gray-700 px-3 text-sm text-gray-200 outline-none"
+                                    className="h-10 rounded-md border border-input bg-secondary px-3 text-sm text-forest outline-none"
                                 >
                                     <option value="admin">Admin</option>
                                     <option value="super_admin">Super Admin</option>
@@ -982,26 +982,26 @@ export default function SuperAdminPage() {
                                 <Button
                                     type="submit"
                                     disabled={saving}
-                                    className="bg-[#c9a84c] text-gray-900 hover:bg-[#d9ba65]"
+                                    className="bg-secondary text-gray-900 hover:bg-sage"
                                 >
                                     {saving ? "Creating…" : "Create admin"}
                                 </Button>
                             </div>
                             {newAdmin.password.length > 0 &&
                                 newAdmin.password.length < 10 && (
-                                    <p className="mt-2 text-xs text-red-400">
+                                    <p className="mt-2 text-xs text-red-800">
                                         Password must be at least 10 characters
                                     </p>
                                 )}
                         </form>
 
                         {/* Admin list */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800">
-                            <div className="border-b border-gray-700 px-4 py-3">
-                                <h3 className="text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white">
+                            <div className="border-b border-border px-4 py-3">
+                                <h3 className="text-sm font-semibold text-forest">
                                     Admin accounts ({overview.admins.length})
                                 </h3>
-                                <p className="mt-0.5 text-xs text-gray-400">
+                                <p className="mt-0.5 text-xs text-muted-foreground">
                                     Manage roles, status, passwords, or delete.
                                 </p>
                             </div>
@@ -1010,7 +1010,7 @@ export default function SuperAdminPage() {
                             <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-gray-700 bg-gray-800/50 text-xs text-gray-400">
+                                        <tr className="border-b border-border bg-white/50 text-xs text-muted-foreground">
                                             <th className="px-4 py-3 font-medium">
                                                 Admin
                                             </th>
@@ -1030,7 +1030,7 @@ export default function SuperAdminPage() {
                                             <tr>
                                                 <td
                                                     colSpan={4}
-                                                    className="px-4 py-10 text-center text-sm text-gray-500"
+                                                    className="px-4 py-10 text-center text-sm text-muted-foreground"
                                                 >
                                                     No admin accounts yet
                                                 </td>
@@ -1043,26 +1043,26 @@ export default function SuperAdminPage() {
                                                 return (
                                                     <tr
                                                         key={a.id}
-                                                        className="hover:bg-gray-750"
+                                                        className="hover:bg-secondary"
                                                     >
                                                         <td className="px-4 py-3">
                                                             <div className="flex items-center gap-3">
-                                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-700 text-sm font-medium text-gray-300">
+                                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-sm font-medium text-foreground">
                                                                     {(a.displayName ||
                                                                         a.email ||
                                                                         "?")[0].toUpperCase()}
                                                                 </div>
                                                                 <div>
-                                                                    <div className="font-medium text-gray-200">
+                                                                    <div className="font-medium text-forest">
                                                                         {a.displayName ||
                                                                             "Unnamed"}
                                                                         {isSelf && (
-                                                                            <span className="ml-2 text-xs text-[#c9a84c]">
+                                                                            <span className="ml-2 text-xs text-forest">
                                                                                 (you)
                                                                             </span>
                                                                         )}
                                                                     </div>
-                                                                    <div className="text-xs text-gray-400">
+                                                                    <div className="text-xs text-muted-foreground">
                                                                         {a.email}
                                                                     </div>
                                                                 </div>
@@ -1084,7 +1084,7 @@ export default function SuperAdminPage() {
                                                                         }
                                                                     )
                                                                 }
-                                                                className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                                className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                             >
                                                                 <option value="admin">
                                                                     Admin
@@ -1123,7 +1123,7 @@ export default function SuperAdminPage() {
                                                                         }
                                                                     )
                                                                 }
-                                                                className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                                className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                             >
                                                                 <option value="active">
                                                                     Active
@@ -1157,7 +1157,7 @@ export default function SuperAdminPage() {
                                                                                 }
                                                                             );
                                                                     }}
-                                                                    className="rounded-md border border-gray-600 bg-gray-700 px-2 py-1 text-xs text-gray-300 transition hover:bg-gray-600 disabled:opacity-50"
+                                                                    className="rounded-md border border-input bg-secondary px-2 py-1 text-xs text-foreground transition hover:bg-muted disabled:opacity-50"
                                                                 >
                                                                     Reset password
                                                                 </button>
@@ -1170,7 +1170,7 @@ export default function SuperAdminPage() {
                                                                             a.id
                                                                         )
                                                                     }
-                                                                    className="rounded-md border border-red-800 bg-red-900/20 px-2 py-1 text-xs text-red-300 transition hover:bg-red-900/40 disabled:opacity-50"
+                                                                    className="rounded-md border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-800 transition hover:bg-red-50 disabled:opacity-50"
                                                                 >
                                                                     Delete
                                                                 </button>
@@ -1187,7 +1187,7 @@ export default function SuperAdminPage() {
                             {/* Mobile cards */}
                             <div className="space-y-2 p-4 md:hidden">
                                 {overview.admins.length === 0 ? (
-                                    <div className="text-center text-sm text-gray-500">
+                                    <div className="text-center text-sm text-muted-foreground">
                                         No admin accounts yet
                                     </div>
                                 ) : (
@@ -1197,20 +1197,20 @@ export default function SuperAdminPage() {
                                         return (
                                             <div
                                                 key={a.id}
-                                                className="rounded-lg border border-gray-700 bg-gray-750 p-4"
+                                                className="rounded-lg border border-border bg-secondary p-4"
                                             >
                                                 <div className="mb-2 flex items-start justify-between">
                                                     <div>
-                                                        <div className="font-medium text-gray-200">
+                                                        <div className="font-medium text-forest">
                                                             {a.displayName ||
                                                                 "Unnamed"}
                                                             {isSelf && (
-                                                                <span className="ml-2 text-xs text-[#c9a84c]">
+                                                                <span className="ml-2 text-xs text-forest">
                                                                     (you)
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <div className="text-xs text-gray-400">
+                                                        <div className="text-xs text-muted-foreground">
                                                             {a.email}
                                                         </div>
                                                     </div>
@@ -1224,7 +1224,7 @@ export default function SuperAdminPage() {
                                                                 role: e.target.value,
                                                             })
                                                         }
-                                                        className="h-8 flex-1 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                        className="h-8 flex-1 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                     >
                                                         <option value="admin">
                                                             Admin
@@ -1245,7 +1245,7 @@ export default function SuperAdminPage() {
                                                                     e.target.value,
                                                             })
                                                         }
-                                                        className="h-8 flex-1 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                        className="h-8 flex-1 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                     >
                                                         <option value="active">
                                                             Active
@@ -1266,7 +1266,7 @@ export default function SuperAdminPage() {
                                                                     password: pw,
                                                                 });
                                                         }}
-                                                        className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-300 disabled:opacity-50"
+                                                        className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-foreground disabled:opacity-50"
                                                     >
                                                         Reset PW
                                                     </button>
@@ -1275,7 +1275,7 @@ export default function SuperAdminPage() {
                                                         onClick={() =>
                                                             deleteAdmin(a.id)
                                                         }
-                                                        className="h-8 rounded-md border border-red-800 bg-red-900/20 px-2 text-xs text-red-300 disabled:opacity-50"
+                                                        className="h-8 rounded-md border border-red-300 bg-red-50 px-2 text-xs text-red-800 disabled:opacity-50"
                                                     >
                                                         Delete
                                                     </button>
@@ -1295,19 +1295,19 @@ export default function SuperAdminPage() {
                         {/* Filters */}
                         <div className="flex flex-col gap-3 md:flex-row">
                             <div className="relative flex-1">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     type="text"
                                     placeholder="Search by actor, action, entity…"
                                     value={auditSearch}
                                     onChange={(e) => setAuditSearch(e.target.value)}
-                                    className="h-10 w-full rounded-lg border border-gray-700 bg-gray-800 pl-9 pr-3 text-sm text-gray-200 outline-none transition focus:border-gray-500 placeholder:text-gray-500"
+                                    className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm text-forest outline-none transition focus:border-sage placeholder:text-muted-foreground"
                                 />
                             </div>
                             <select
                                 value={auditActionFilter}
                                 onChange={(e) => setAuditActionFilter(e.target.value)}
-                                className="h-10 rounded-lg border border-gray-700 bg-gray-800 px-3 text-sm text-gray-200 outline-none focus:border-gray-500"
+                                className="h-10 rounded-lg border border-border bg-white px-3 text-sm text-forest outline-none focus:border-sage"
                             >
                                 <option value="all">All actions</option>
                                 {allActions.map((action) => (
@@ -1319,7 +1319,7 @@ export default function SuperAdminPage() {
                             <select
                                 value={auditTimeFilter}
                                 onChange={(e) => setAuditTimeFilter(e.target.value)}
-                                className="h-10 rounded-lg border border-gray-700 bg-gray-800 px-3 text-sm text-gray-200 outline-none focus:border-gray-500"
+                                className="h-10 rounded-lg border border-border bg-white px-3 text-sm text-forest outline-none focus:border-sage"
                             >
                                 <option value="all">All time</option>
                                 <option value="24h">Last 24 hours</option>
@@ -1328,7 +1328,7 @@ export default function SuperAdminPage() {
                             </select>
                         </div>
 
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-muted-foreground">
                             {filteredAuditLogs.length} event
                             {filteredAuditLogs.length !== 1 ? "s" : ""}
                             {filteredAuditLogs.length !== overview.auditLogs.length
@@ -1339,7 +1339,7 @@ export default function SuperAdminPage() {
                         {/* Log entries */}
                         <div className="space-y-2">
                             {filteredAuditLogs.length === 0 ? (
-                                <div className="rounded-lg border border-gray-700 bg-gray-800 p-8 text-center text-sm text-gray-500">
+                                <div className="rounded-lg border border-border bg-white p-8 text-center text-sm text-muted-foreground">
                                     No audit events found
                                 </div>
                             ) : (
@@ -1348,7 +1348,7 @@ export default function SuperAdminPage() {
                                     return (
                                         <div
                                             key={log.id}
-                                            className="rounded-lg border border-gray-700 bg-gray-800 transition hover:border-gray-600"
+                                            className="rounded-lg border border-border bg-white transition hover:border-input"
                                         >
                                             <button
                                                 onClick={() =>
@@ -1357,14 +1357,14 @@ export default function SuperAdminPage() {
                                                 className="flex w-full items-center justify-between p-4 text-left"
                                             >
                                                 <div className="flex items-center gap-2">
-                                                    <span className="rounded bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-300">
+                                                    <span className="rounded bg-secondary px-2 py-0.5 text-xs font-medium text-foreground">
                                                         {log.action}
                                                     </span>
-                                                    <span className="text-xs text-gray-400">
+                                                    <span className="text-xs text-muted-foreground">
                                                         {log.entityType}
                                                     </span>
                                                     {log.entityId && (
-                                                        <span className="font-mono text-xs text-gray-500">
+                                                        <span className="font-mono text-xs text-muted-foreground">
                                                             {log.entityId.slice(
                                                                 0,
                                                                 8
@@ -1373,20 +1373,20 @@ export default function SuperAdminPage() {
                                                         </span>
                                                     )}
                                                 </div>
-                                                <span className="text-xs text-gray-500">
+                                                <span className="text-xs text-muted-foreground">
                                                     {new Date(
                                                         log.createdAt
                                                     ).toLocaleString()}
                                                 </span>
                                             </button>
-                                            <div className="px-4 pb-2 text-xs text-gray-500">
+                                            <div className="px-4 pb-2 text-xs text-muted-foreground">
                                                 by {log.actorEmail || "System"}
                                             </div>
                                             {isExpanded &&
                                                 Object.keys(log.metadata)
                                                     .length > 0 && (
-                                                    <div className="border-t border-gray-700 px-4 pb-3 pt-2">
-                                                        <pre className="overflow-x-auto rounded-md bg-gray-900 p-2 text-xs text-gray-400">
+                                                    <div className="border-t border-border px-4 pb-3 pt-2">
+                                                        <pre className="overflow-x-auto rounded-md bg-paper p-2 text-xs text-muted-foreground">
                                                             {JSON.stringify(
                                                                 log.metadata,
                                                                 null,
@@ -1409,19 +1409,19 @@ export default function SuperAdminPage() {
                         {/* Filters */}
                         <div className="flex flex-col gap-3 md:flex-row">
                             <div className="relative flex-1">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     type="text"
                                     placeholder="Search by name, email, organisation…"
                                     value={userSearch}
                                     onChange={(e) => setUserSearch(e.target.value)}
-                                    className="h-10 w-full rounded-lg border border-gray-700 bg-gray-800 pl-9 pr-3 text-sm text-gray-200 outline-none transition focus:border-gray-500 placeholder:text-gray-500"
+                                    className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm text-forest outline-none transition focus:border-sage placeholder:text-muted-foreground"
                                 />
                             </div>
                             <select
                                 value={userStatusFilter}
                                 onChange={(e) => setUserStatusFilter(e.target.value)}
-                                className="h-10 rounded-lg border border-gray-700 bg-gray-800 px-3 text-sm text-gray-200 outline-none focus:border-gray-500"
+                                className="h-10 rounded-lg border border-border bg-white px-3 text-sm text-forest outline-none focus:border-sage"
                             >
                                 <option value="all">All status</option>
                                 <option value="active">Active</option>
@@ -1429,17 +1429,17 @@ export default function SuperAdminPage() {
                             </select>
                         </div>
 
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-muted-foreground">
                             {filteredUsers.length} user
                             {filteredUsers.length !== 1 ? "s" : ""}
                         </p>
 
                         {/* User list */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800">
+                        <div className="rounded-lg border border-border bg-white">
                             <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-gray-700 text-xs text-gray-400">
+                                        <tr className="border-b border-border text-xs text-muted-foreground">
                                             <th className="px-4 py-3 font-medium">
                                                 User
                                             </th>
@@ -1468,7 +1468,7 @@ export default function SuperAdminPage() {
                                             <tr>
                                                 <td
                                                     colSpan={7}
-                                                    className="px-4 py-10 text-center text-sm text-gray-500"
+                                                    className="px-4 py-10 text-center text-sm text-muted-foreground"
                                                 >
                                                     No users found
                                                 </td>
@@ -1477,18 +1477,18 @@ export default function SuperAdminPage() {
                                             paginatedUsers.map((u) => (
                                                 <tr
                                                     key={u.id}
-                                                    className="hover:bg-gray-750"
+                                                    className="hover:bg-secondary"
                                                 >
                                                     <td className="px-4 py-3">
-                                                        <div className="font-medium text-gray-200">
+                                                        <div className="font-medium text-forest">
                                                             {u.displayName ||
                                                                 "Unnamed"}
                                                         </div>
-                                                        <div className="text-xs text-gray-400">
+                                                        <div className="text-xs text-muted-foreground">
                                                             {u.email}
                                                         </div>
                                                     </td>
-                                                    <td className="px-4 py-3 text-sm text-gray-400">
+                                                    <td className="px-4 py-3 text-sm text-muted-foreground">
                                                         {u.organisation || "—"}
                                                     </td>
                                                     <td className="px-4 py-3">
@@ -1500,7 +1500,7 @@ export default function SuperAdminPage() {
                                                                     tier: e.target.value,
                                                                 })
                                                             }
-                                                            className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                            className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                         >
                                                             {TIERS.map((t) => (
                                                                 <option key={t} value={t}>
@@ -1529,7 +1529,7 @@ export default function SuperAdminPage() {
                                                                             : null,
                                                                 })
                                                             }
-                                                            className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                            className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                         >
                                                             <option value="active">
                                                                 Active
@@ -1539,10 +1539,10 @@ export default function SuperAdminPage() {
                                                             </option>
                                                         </select>
                                                     </td>
-                                                    <td className="px-4 py-3 text-sm text-gray-400">
+                                                    <td className="px-4 py-3 text-sm text-muted-foreground">
                                                         {u.messageCreditsUsed ?? 0}
                                                     </td>
-                                                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">
+                                                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                                                         {new Date(
                                                             u.createdAt
                                                         ).toLocaleDateString()}
@@ -1555,7 +1555,7 @@ export default function SuperAdminPage() {
                                                                     messageCreditsUsed: 0,
                                                                 })
                                                             }
-                                                            className="rounded-md border border-gray-600 bg-gray-700 px-2 py-1 text-xs text-gray-300 transition hover:bg-gray-600 disabled:opacity-50"
+                                                            className="rounded-md border border-input bg-secondary px-2 py-1 text-xs text-foreground transition hover:bg-muted disabled:opacity-50"
                                                         >
                                                             Reset usage
                                                         </button>
@@ -1570,21 +1570,21 @@ export default function SuperAdminPage() {
                             {/* Mobile cards */}
                             <div className="space-y-2 p-4 md:hidden">
                                 {paginatedUsers.length === 0 ? (
-                                    <div className="text-center text-sm text-gray-500">
+                                    <div className="text-center text-sm text-muted-foreground">
                                         No users found
                                     </div>
                                 ) : (
                                     paginatedUsers.map((u) => (
                                         <div
                                             key={u.id}
-                                            className="rounded-lg border border-gray-700 bg-gray-750 p-4"
+                                            className="rounded-lg border border-border bg-secondary p-4"
                                         >
                                             <div className="mb-2 flex items-start justify-between">
                                                 <div className="min-w-0 flex-1">
-                                                    <div className="truncate font-medium text-gray-200">
+                                                    <div className="truncate font-medium text-forest">
                                                         {u.displayName || "Unnamed"}
                                                     </div>
-                                                    <div className="truncate text-xs text-gray-400">
+                                                    <div className="truncate text-xs text-muted-foreground">
                                                         {u.email}
                                                     </div>
                                                 </div>
@@ -1592,14 +1592,14 @@ export default function SuperAdminPage() {
                                                     className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                                                         (u.accountStatus ||
                                                             "active") === "active"
-                                                            ? "bg-green-900/30 text-green-300"
-                                                            : "bg-red-900/30 text-red-300"
+                                                            ? "bg-green-50 text-green-800"
+                                                            : "bg-red-50 text-red-800"
                                                     }`}
                                                 >
                                                     {u.accountStatus || "active"}
                                                 </span>
                                             </div>
-                                            <div className="mb-3 flex flex-wrap gap-1.5 text-xs text-gray-400">
+                                            <div className="mb-3 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                                                 <span>
                                                     {u.organisation || "No org"}
                                                 </span>
@@ -1618,7 +1618,7 @@ export default function SuperAdminPage() {
                                                             tier: e.target.value,
                                                         })
                                                     }
-                                                    className="h-8 flex-1 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                    className="h-8 flex-1 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                 >
                                                     {TIERS.map((t) => (
                                                         <option key={t} value={t}>
@@ -1635,7 +1635,7 @@ export default function SuperAdminPage() {
                                                                 e.target.value,
                                                         })
                                                     }
-                                                    className="h-8 flex-1 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-200 disabled:opacity-50"
+                                                    className="h-8 flex-1 rounded-md border border-input bg-secondary px-2 text-xs text-forest disabled:opacity-50"
                                                 >
                                                     <option value="active">
                                                         Active
@@ -1651,7 +1651,7 @@ export default function SuperAdminPage() {
                                                             messageCreditsUsed: 0,
                                                         })
                                                     }
-                                                    className="h-8 rounded-md border border-gray-600 bg-gray-700 px-2 text-xs text-gray-300 disabled:opacity-50"
+                                                    className="h-8 rounded-md border border-input bg-secondary px-2 text-xs text-foreground disabled:opacity-50"
                                                 >
                                                     Reset
                                                 </button>
@@ -1670,11 +1670,11 @@ export default function SuperAdminPage() {
                                         setUserPage((p) => Math.max(0, p - 1))
                                     }
                                     disabled={userPage === 0}
-                                    className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-700 bg-gray-800 text-gray-400 transition hover:bg-gray-700 disabled:opacity-50"
+                                    className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-white text-muted-foreground transition hover:bg-secondary disabled:opacity-50"
                                 >
                                     <ChevronLeft className="h-4 w-4" />
                                 </button>
-                                <span className="text-sm text-gray-500">
+                                <span className="text-sm text-muted-foreground">
                                     Page {userPage + 1} of {totalUserPages}
                                 </span>
                                 <button
@@ -1684,7 +1684,7 @@ export default function SuperAdminPage() {
                                         )
                                     }
                                     disabled={userPage >= totalUserPages - 1}
-                                    className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-700 bg-gray-800 text-gray-400 transition hover:bg-gray-700 disabled:opacity-50"
+                                    className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-white text-muted-foreground transition hover:bg-secondary disabled:opacity-50"
                                 >
                                     <ChevronRight className="h-4 w-4" />
                                 </button>
@@ -1729,42 +1729,42 @@ export default function SuperAdminPage() {
                             />
                         </div>
 
-                        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                            <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white p-4">
+                            <h3 className="mb-3 text-sm font-semibold text-forest">
                                 Revenue trend (30 days)
                             </h3>
                             <SimpleBarChart
                                 data={overview.revenuePerDay}
                                 height={160}
-                                color="#c9a84c"
+                                color="#426f52"
                                 valueKey="total"
                                 formatValue={(v) => money.format(v / 100)}
                             />
                         </div>
 
                         <div className="grid gap-4 md:grid-cols-2">
-                            <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                                <h3 className="mb-4 text-sm font-semibold text-gray-200">
+                            <div className="rounded-lg border border-border bg-white p-4">
+                                <h3 className="mb-4 text-sm font-semibold text-forest">
                                     Plan distribution
                                 </h3>
                                 <div className="space-y-2">
                                     {overview.tiers.map((t) => (
                                         <div
                                             key={t.tier}
-                                            className="flex items-center justify-between rounded-md border border-gray-700 bg-gray-700/50 px-3 py-2 text-sm"
+                                            className="flex items-center justify-between rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm"
                                         >
-                                            <span className="text-gray-300">
+                                            <span className="text-foreground">
                                                 {t.tier}
                                             </span>
-                                            <span className="font-medium text-gray-200">
+                                            <span className="font-medium text-forest">
                                                 {t.count}
                                             </span>
                                         </div>
                                     ))}
                                 </div>
                             </div>
-                            <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                                <h3 className="mb-4 text-sm font-semibold text-gray-200">
+                            <div className="rounded-lg border border-border bg-white p-4">
+                                <h3 className="mb-4 text-sm font-semibold text-forest">
                                     Financial details
                                 </h3>
                                 <div className="grid grid-cols-2 gap-3">
@@ -1799,12 +1799,12 @@ export default function SuperAdminPage() {
                                     ].map((item) => (
                                         <div
                                             key={item.label}
-                                            className="rounded-md bg-gray-700/50 p-3"
+                                            className="rounded-md bg-secondary/50 p-3"
                                         >
-                                            <div className="text-xs text-gray-400">
+                                            <div className="text-xs text-muted-foreground">
                                                 {item.label}
                                             </div>
-                                            <div className="mt-1 text-lg font-semibold text-gray-200">
+                                            <div className="mt-1 text-lg font-semibold text-forest">
                                                 {item.value}
                                             </div>
                                         </div>
@@ -1819,8 +1819,8 @@ export default function SuperAdminPage() {
                 {activeTab === "config" && (
                     <div className="space-y-4">
                         {/* Environment checks */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                            <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white p-4">
+                            <h3 className="mb-3 text-sm font-semibold text-forest">
                                 Environment status
                             </h3>
                             <div className="space-y-3">
@@ -1848,21 +1848,21 @@ export default function SuperAdminPage() {
                                 ].map((env) => (
                                     <div
                                         key={env.key}
-                                        className="flex items-center justify-between rounded-md bg-gray-900 px-3 py-2"
+                                        className="flex items-center justify-between rounded-md bg-paper px-3 py-2"
                                     >
                                         <div>
-                                            <span className="text-sm text-gray-300">
+                                            <span className="text-sm text-foreground">
                                                 {env.label}
                                             </span>
-                                            <div className="text-xs text-gray-500">
+                                            <div className="text-xs text-muted-foreground">
                                                 {env.key}
                                             </div>
                                         </div>
                                         <span
                                             className={`flex items-center gap-1.5 text-xs font-medium ${
                                                 env.check
-                                                    ? "text-green-400"
-                                                    : "text-red-400"
+                                                    ? "text-green-800"
+                                                    : "text-red-800"
                                             }`}
                                         >
                                             {env.check === undefined ? "Unknown" : env.check ? (
@@ -1883,8 +1883,8 @@ export default function SuperAdminPage() {
                         </div>
 
                         {/* Database schema info */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                            <h3 className="mb-3 text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white p-4">
+                            <h3 className="mb-3 text-sm font-semibold text-forest">
                                 Database status
                             </h3>
                             <div className="space-y-2">
@@ -1919,17 +1919,17 @@ export default function SuperAdminPage() {
                                 ].map((t) => (
                                     <div
                                         key={t.table}
-                                        className="flex items-center justify-between rounded-md bg-gray-900 px-3 py-2 text-sm"
+                                        className="flex items-center justify-between rounded-md bg-paper px-3 py-2 text-sm"
                                     >
                                         <div className="flex items-center gap-3">
-                                            <span className="font-mono text-xs text-gray-500">
+                                            <span className="font-mono text-xs text-muted-foreground">
                                                 {t.table}
                                             </span>
-                                            <span className="text-gray-300">
+                                            <span className="text-foreground">
                                                 {t.label}
                                             </span>
                                         </div>
-                                        <span className="font-medium text-gray-200">
+                                        <span className="font-medium text-forest">
                                             {t.count}
                                         </span>
                                     </div>
@@ -1938,11 +1938,11 @@ export default function SuperAdminPage() {
                         </div>
 
                         {/* Version info */}
-                        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-                            <h3 className="mb-2 text-sm font-semibold text-gray-200">
+                        <div className="rounded-lg border border-border bg-white p-4">
+                            <h3 className="mb-2 text-sm font-semibold text-forest">
                                 System info
                             </h3>
-                            <div className="space-y-1 text-sm text-gray-400">
+                            <div className="space-y-1 text-sm text-muted-foreground">
                                 <p>AGD LAW AI — Super Admin Panel</p>
                                 <p>Next.js 16.2.6 · PostgreSQL · Moyasar</p>
                                 <p className="text-xs">
@@ -1953,7 +1953,7 @@ export default function SuperAdminPage() {
                         </div>
 
                         {/* Note */}
-                        <div className="rounded-lg border border-amber-800 bg-amber-900/20 p-4 text-sm text-amber-300">
+                        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
                             <strong>⚠ Security note:</strong> Environment variables
                             shown above check only whether values are set, not whether
                             they are valid. API keys and secrets are never exposed in

@@ -15,6 +15,7 @@ export default function LegalResourcesPage() {
   const { profile } = useUserProfile();
   // A signed-in dashboard can mount this scroll container after the browser handles the fragment.
   useEffect(() => {
+    setLegalQuery(new URLSearchParams(window.location.search).get("q")?.slice(0, 180) ?? "");
     const section = document.getElementById(window.location.hash.slice(1));
     section?.scrollIntoView({ block: "start" });
   }, []);
@@ -96,13 +97,13 @@ export default function LegalResourcesPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setSaved(true);
   }
-  return <div dir="rtl" className="h-full overflow-auto bg-[#f7f5ef] p-4 md:p-8">
+  return <div dir="rtl" className="h-full overflow-auto bg-paper p-4 md:p-8">
     <div className="mx-auto max-w-4xl space-y-6">
-      <header><h1 className="text-2xl font-bold text-[#151827]">المصادر القانونية ومواعيد العقود</h1>
+      <header><h1 className="text-2xl font-bold text-forest">المصادر القانونية ومواعيد العقود</h1>
       <p className="mt-2 text-sm text-gray-600">Legal resources and contract deadlines</p></header>
       {(trialEnabled && profile?.tier === "Free") && <section id="explorer-trial" className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">تفعيل باقة المستكشف المجانية</h2><p className="mt-2 text-sm">خمسة طلبات ذكاء اصطناعي شهرياً بعد التحقق من بريد حسابك. لا يلزم الدفع.</p>
         <button type="button" disabled={trialBusy} onClick={()=>trial("send")} className="mt-3 min-h-12 rounded-lg border px-4">إرسال رمز التحقق</button>
-        {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-50">تفعيل</button></div>}
+        {trialSent && <div className="mt-3 flex flex-wrap gap-2"><input aria-label="رمز التحقق" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={trialCode} onChange={e=>setTrialCode(e.target.value)} className="min-h-12 rounded-lg border px-3" /><button type="button" disabled={trialBusy || !/^\d{6}$/.test(trialCode)} onClick={()=>trial("verify")} className="min-h-12 rounded-lg bg-forest px-4 text-white disabled:opacity-50">تفعيل</button></div>}
       </section>}
       {trialMessage && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{trialMessage}</p>}
       <section className="rounded-xl border bg-white p-5"><h2 id="saudi-sources" tabIndex={-1} className="scroll-mt-4 text-lg font-bold">المصادر الرسمية السعودية</h2>
@@ -120,7 +121,7 @@ export default function LegalResourcesPage() {
             </li>
           ))}
         </ul>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-[#a38b4b]"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">{sources.map(s=><a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="rounded-lg border p-4 hover:border-sage"><strong>{s.title}</strong><span className="block text-sm text-gray-600" dir="ltr">{s.english}</span><p className="mt-2 text-sm">{s.detail}</p></a>)}</div>
       </section>
       <section className="rounded-xl border bg-white p-5"><h2 id="contract-deadline" tabIndex={-1} className="scroll-mt-4 text-lg font-bold">تذكير بموعد عقد</h2>
         <p className="mt-2 text-sm text-gray-600">أدخل الموعد الذي تحققت منه. نزّل ملف التقويم واستورده في تقويمك لتفعيل التذكير. لا تُرسل بيانات العقد إلى أي جهة.</p>
@@ -128,7 +129,7 @@ export default function LegalResourcesPage() {
         <input id="deadline" type="date" value={date} onChange={e=>{setDate(e.target.value);setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3" />
         <label className="mt-4 block text-sm font-medium" htmlFor="lead">التذكير قبل الموعد</label>
         <select id="lead" value={lead} onChange={e=>{setLead(Number(e.target.value));setSaved(false);}} className="mt-2 min-h-12 w-full rounded-lg border p-3">{[1,3,7,14,30].map(n=><option key={n} value={n}>{n} أيام</option>)}</select>
-        <button type="button" disabled={!datePattern.test(date)} onClick={exportReminder} className="mt-4 min-h-12 w-full rounded-lg bg-[#1a1a2e] px-4 text-white disabled:opacity-40">تنزيل ملف التقويم</button>
+        <button type="button" disabled={!datePattern.test(date)} onClick={exportReminder} className="mt-4 min-h-12 w-full rounded-lg bg-forest px-4 text-white disabled:opacity-40">تنزيل ملف التقويم</button>
         {saved && <p role="status" className="mt-3 text-sm text-green-700">تم إنشاء ملف التقويم. يجب استيراده والتحقق من التنبيه في تطبيق التقويم.</p>}
         {mailAvailable && <button type="button" disabled={!datePattern.test(date)} onClick={() => void emailReminder()}
           className="mt-2 min-h-12 w-full rounded-lg border px-4 disabled:opacity-50">جدولة تذكير إلى بريدي</button>}

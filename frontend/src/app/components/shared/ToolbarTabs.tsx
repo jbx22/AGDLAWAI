@@ -26,9 +26,10 @@ export function ToolbarTabs<T extends string>({
                     <button
                         key={tab.id}
                         onClick={() => onChange(tab.id)}
-                        className={`text-xs transition-colors ${
+                        aria-pressed={active === tab.id}
+                        className={`min-h-11 rounded-lg px-2 text-sm transition-colors ${
                             active === tab.id
-                                ? "font-medium text-gray-700"
+                                ? "bg-secondary font-semibold text-forest"
                                 : "font-normal text-gray-500 hover:text-gray-700"
                         }`}
                     >
