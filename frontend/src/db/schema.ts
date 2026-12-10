@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   uuid,
@@ -18,13 +19,17 @@ import {
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").unique().notNull(),
-  password_hash: text("password_hash").notNull(),
-  password_salt: text("password_salt").notNull(),
+  password_hash: text("password_hash"),
+  password_salt: text("password_salt"),
+  google_subject: text("google_subject").unique(),
   display_name: text("display_name"),
   email_verified_at: timestamp("email_verified_at", { withTimezone: true }),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  check("users_auth_method_check", sql`(${table.password_hash} is not null and ${table.password_salt} is not null)
+    or (${table.password_hash} is null and ${table.password_salt} is null and ${table.google_subject} is not null)`),
+]);
 
 // ---------------------------------------------------------------------------
 // User profiles

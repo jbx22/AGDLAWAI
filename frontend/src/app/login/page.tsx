@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { signIn, useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { GoogleAccountAction, useAccountEntry } from "@/components/google-account-action";
 import { SiteLogo } from "@/components/site-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,37 +44,14 @@ const copy = {
 
 export default function LoginPage() {
     const router = useRouter();
-    const pathname = usePathname();
-    const { data: session, status } = useSession();
-    const [callbackUrl, setCallbackUrl] = useState("/assistant");
+    const entry = useAccountEntry("login");
+    const { locale, callbackUrl, alternateHref: signupHref } = entry;
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Redirect already-authenticated users away from login
-    useEffect(() => {
-        if (status === "authenticated" && session?.user) {
-            router.replace(callbackUrl);
-        }
-    }, [status, session, router, callbackUrl]);
-
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const next = params.get("callbackUrl");
-        if (next && next.startsWith("/") && !next.startsWith("//")) {
-            setCallbackUrl(next);
-        }
-    }, [pathname]);
-
-    const locale =
-        pathname === "/en" ||
-        pathname?.startsWith("/en/") ||
-        (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "en")
-            ? "en"
-            : "ar";
     const dir = locale === "ar" ? "rtl" : "ltr";
-    const signupHref = locale === "ar" ? "/signup" : "/en/signup";
     const t = copy[locale];
 
     const handleLogin = async (e: React.FormEvent) => {
@@ -81,11 +59,11 @@ export default function LoginPage() {
         setLoading(true);
         setError(null);
         try {
-            const result = await signIn("credentials", { email, password, redirect: false });
-            if (result?.error) {
+            const result = await signIn("credentials", { email, password, redirect: false, redirectTo: callbackUrl });
+            if (!result?.ok || result.error) {
                 setError(t.invalid);
             } else {
-                router.push(callbackUrl);
+                router.replace(callbackUrl);
             }
         } catch {
             setError(t.failed);
@@ -112,6 +90,7 @@ export default function LoginPage() {
                             </Link>
                         </div>
                     </div>
+                    <GoogleAccountAction {...entry} entry="login" disabled={loading} />
                     <form onSubmit={handleLogin} className="space-y-4">
                         <div className="text-start">
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
@@ -147,7 +126,7 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
+                        {error && <div role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
 
                         <Button type="submit" disabled={loading} className="w-full mt-5 bg-black hover:bg-gray-900 text-white">
                             {loading ? t.loading : t.submit}

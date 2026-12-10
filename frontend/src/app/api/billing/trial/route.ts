@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
     const result = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"trial:" + userId}))`);
       const [profile] = await tx.select({ tier: userProfiles.tier, status: userProfiles.account_status })
-        .from(userProfiles).where(eq(userProfiles.user_id, userId));
+        .from(userProfiles).innerJoin(users, eq(users.id, userProfiles.user_id))
+        .where(and(eq(userProfiles.user_id, userId), eq(users.email, userEmail)));
       if (!profile || profile.status !== "active" || profile.tier !== "Free") {
         return { detail: "Trial is available only to eligible Free accounts.", status: 409 };
       }

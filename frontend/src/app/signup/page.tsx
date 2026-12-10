@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { signIn, useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { GoogleAccountAction, useAccountEntry } from "@/components/google-account-action";
 import { CheckCircle2 } from "lucide-react";
 import { SiteLogo } from "@/components/site-logo";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ const copy = {
         passwordTooShort: "يجب أن تتكون كلمة المرور من 10 أحرف على الأقل",
         failed: "حدث خطأ أثناء إنشاء الحساب",
         successTitle: "تم إنشاء الحساب",
-        successBody: "جار تحويلك إلى الصفحة الرئيسية...",
+        successBody: "سجّل الدخول ببريدك الإلكتروني وكلمة المرور للمتابعة.",
         termsStart: "بإنشاء الحساب فإنك توافق على",
         terms: "شروط الاستخدام",
         and: "و",
@@ -60,7 +61,7 @@ const copy = {
         passwordTooShort: "Password must be at least 10 characters",
         failed: "Something went wrong while creating the account",
         successTitle: "Account created",
-        successBody: "Redirecting you to the app...",
+        successBody: "Sign in with your email and password to continue.",
         termsStart: "By creating an account, you agree to the",
         terms: "Terms of Use",
         and: "and",
@@ -72,9 +73,8 @@ const copy = {
 
 export default function SignupPage() {
     const router = useRouter();
-    const pathname = usePathname();
-    const { data: session, status } = useSession();
-    const [callbackUrl, setCallbackUrl] = useState("/assistant");
+    const entry = useAccountEntry("signup");
+    const { locale, callbackUrl, alternateHref: loginHref } = entry;
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -84,29 +84,7 @@ export default function SignupPage() {
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
 
-    // Redirect already-authenticated users away from signup
-    useEffect(() => {
-        if (status === "authenticated" && session?.user) {
-            router.replace(callbackUrl);
-        }
-    }, [status, session, router, callbackUrl]);
-
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const next = params.get("callbackUrl");
-        if (next && next.startsWith("/") && !next.startsWith("//")) {
-            setCallbackUrl(next);
-        }
-    }, [pathname]);
-
-    const locale =
-        pathname === "/en" ||
-        pathname?.startsWith("/en/") ||
-        (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "en")
-            ? "en"
-            : "ar";
     const dir = locale === "ar" ? "rtl" : "ltr";
-    const loginHref = locale === "ar" ? "/login" : "/en/login";
     const t = copy[locale];
 
     const handleSignup = async (e: React.FormEvent) => {
@@ -143,11 +121,13 @@ export default function SignupPage() {
                 throw new Error(data?.detail || t.failed);
             }
 
-            setSuccess(true);
-            await signIn("credentials", { email, password, redirect: false });
-            setTimeout(() => {
-                router.push(callbackUrl);
-            }, 2000);
+            const result = await signIn("credentials", { email, password, redirect: false, redirectTo: callbackUrl })
+                .catch(() => undefined);
+            if (result?.ok && !result.error) {
+                router.replace(callbackUrl);
+            } else {
+                setSuccess(true);
+            }
         } catch (error: unknown) {
             setError(error instanceof Error ? error.message : t.failed);
         } finally {
@@ -168,6 +148,7 @@ export default function SignupPage() {
                         </div>
                         <h2 className="text-2xl font-semibold text-gray-900 mb-3">{t.successTitle}</h2>
                         <p className="text-gray-600 leading-relaxed">{t.successBody}</p>
+                        <Link href={loginHref} className="mt-4 inline-block underline">{t.login}</Link>
                     </div>
                 </div>
             </div>
@@ -191,6 +172,7 @@ export default function SignupPage() {
                         </div>
                     </div>
 
+                    <GoogleAccountAction {...entry} entry="signup" disabled={loading} />
                     <form onSubmit={handleSignup} className="space-y-4">
                         <div className="text-start">
                             <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
@@ -210,7 +192,7 @@ export default function SignupPage() {
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.email}
                             </label>
-                            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder} autoComplete="new-email" required className="w-full" dir="ltr" />
+                            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder} autoComplete="email" required className="w-full" dir="ltr" />
                         </div>
 
                         <div className="text-start">
@@ -227,7 +209,7 @@ export default function SignupPage() {
                             <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder={t.confirmPasswordPlaceholder} autoComplete="new-password" required className="w-full" dir="ltr" />
                         </div>
 
-                        {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
+                        {error && <div role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
 
                         <Button type="submit" disabled={loading} className="w-full bg-black hover:bg-gray-900 text-white">
                             {loading ? t.loading : t.submit}

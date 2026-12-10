@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import {createHash, randomBytes, randomUUID} from "node:crypto";
+import {createServer} from "node:http";
+import {generateKeyPair, SignJWT} from "jose";
+
+const issuer = "https://accounts.google.com";
+const authorizationEndpoint = issuer + "/o/oauth2/v2/auth";
+
+export async function startGoogleFixture(appOrigin) {
+    const clientId = "agd-oidc-fixture";
+    const clientSecret = randomBytes(24).toString("hex");
+    const callback = appOrigin + "/api/auth/callback/google";
+    const {privateKey} = await generateKeyPair("RS256");
+    const codes = new Map();
+    const server = createServer(async (req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        if (req.method === "GET" && req.url === "/discovery") {
+            res.end(JSON.stringify({
+                issuer, authorization_endpoint: authorizationEndpoint, token_endpoint: origin + "/token",
+                userinfo_endpoint: origin + "/userinfo", code_challenge_methods_supported: ["S256"],
+            }));
+            return;
+        }
+        if (req.method !== "POST" || req.url !== "/token") {
+            res.writeHead(404).end();
+            return;
+        }
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const body = new URLSearchParams(Buffer.concat(chunks).toString());
+        const grant = codes.get(body.get("code"));
+        codes.delete(body.get("code"));
+        const challenge = createHash("sha256").update(body.get("code_verifier") ?? "").digest("base64url");
+        const basic = Buffer.from(clientId + ":" + clientSecret).toString("base64");
+        if (!grant || req.headers.authorization !== "Basic " + basic || body.get("redirect_uri") !== callback ||
+            body.get("grant_type") !== "authorization_code" || grant.challenge !== challenge) {
+            res.writeHead(400).end(JSON.stringify({error: "invalid_grant"}));
+            return;
+        }
+        const idToken = await new SignJWT({...grant.claims, nonce: grant.nonce})
+            .setProtectedHeader({alg: "RS256"}).setIssuer(issuer).setAudience(clientId)
+            .setIssuedAt().setExpirationTime("5m").sign(privateKey);
+        res.end(JSON.stringify({id_token: idToken, access_token: randomUUID(), token_type: "Bearer"}));
+    });
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const origin = "http://127.0.0.1:" + server.address().port;
+    function authorize(url, claims) {
+        const request = new URL(url);
+        assert.equal(request.origin + request.pathname, authorizationEndpoint);
+        const params = request.searchParams;
+        assert.equal(params.get("client_id"), clientId);
+        assert.equal(params.get("redirect_uri"), callback);
+        assert.equal(params.get("response_type"), "code");
+        assert.deepEqual(params.get("scope").split(" ").sort(), ["email", "openid", "profile"]);
+        assert.equal(params.get("code_challenge_method"), "S256");
+        for (const key of ["state", "nonce", "code_challenge"]) assert.ok(params.get(key), key);
+        const code = randomUUID();
+        codes.set(code, {claims, nonce: params.get("nonce"), challenge: params.get("code_challenge")});
+        const redirect = new URL(callback);
+        redirect.searchParams.set("code", code);
+        redirect.searchParams.set("state", params.get("state"));
+        return redirect.href;
+    }
+    return {clientId, clientSecret, origin, authorize, close: () => server.close()};
+}
+
+export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
+    const claims = {sub: randomUUID(), email: randomUUID() + "@example.invalid", email_verified: true,
+        hd: "example.invalid", name: "Google Workflow Fixture"};
+    const destination = "/projects?from=google";
+    async function visit(entry, identity, error) {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await page.route(authorizationEndpoint + "**", route => route.fulfill({
+                status: 302, headers: {location: fixture.authorize(route.request().url(), identity)},
+            }));
+            await page.goto(origin + entry + "?callbackUrl=" + encodeURIComponent(destination));
+            await page.getByRole("button", {name: /Google/i}).click();
+            if (error) {
+                await page.waitForURL(url => url.pathname === entry && url.searchParams.get("error") === error &&
+                    url.searchParams.get("callbackUrl") === destination);
+                await page.getByRole("alert").filter({hasText: /Google|البريد/}).first().waitFor();
+                assert.ok(!(await (await context.request.get(origin + "/api/auth/session")).json())?.user);
+                return;
+            }
+            await page.waitForURL(origin + destination);
+            const session = await (await context.request.get(origin + "/api/auth/session")).json();
+            assert.equal(session.user.email, claims.email);
+            const profile = await context.request.get(origin + "/api/user/profile");
+            assert.equal(profile.status(), 200);
+            assert.equal((await profile.json()).tier, "Free");
+            return session.user.id;
+        } finally {
+            await context.close();
+        }
+    }
+    const id = await visit("/signup", claims);
+    assert.equal(await visit("/en/login", claims), id);
+    const [row] = await sql`select id, email_verified_at, password_hash from users where google_subject=${claims.sub}`;
+    assert.equal(row.id, id);
+    assert.ok(row.email_verified_at);
+    assert.equal(row.password_hash, null);
+    await visit("/login", {...claims, sub: randomUUID()}, "OAuthAccountNotLinked");
+    const [passwordUser] = await sql`select email from users where password_hash is not null limit 1`;
+    await visit("/login", {...claims, sub: randomUUID(), email: passwordUser.email}, "OAuthAccountNotLinked");
+    await visit("/en/signup", {...claims, sub: randomUUID(), email_verified: false}, "AccessDenied");
+    await sql`update user_profiles set account_status='suspended' where user_id=${id}`;
+    await visit("/en/login", claims, "AccessDenied");
+    console.log("Passed browser Google signup, returning sign-in, address collision, verification and suspension checks.");
+}

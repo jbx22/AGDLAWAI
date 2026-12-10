@@ -15,6 +15,16 @@ async function check() {
     assert.equal(data.migrations,migrations.length,"Applied migration count mismatch");
     assert.ok(ref && data.revision === ref,"Production revision differs or is unavailable");
     assert.equal(health.headers.get("x-agd-origin"),"coolify","Cloudflare origin handoff not confirmed");
+    const providers = await (await get("/api/auth/providers")).json();
+    assert.equal(providers.credentials?.type, "credentials", "Password sign-in missing");
+    if (providers.google) {
+        assert.equal(providers.google.type, "oidc");
+        assert.equal(providers.google.callbackUrl, target + "/api/auth/callback/google");
+    }
+    console.log("Google sign-in provider", providers.google ? "configured" : "awaiting web client");
+    for (const path of ["/login", "/signup", "/en/login", "/en/signup"]) {
+        assert.equal((await get(path)).status, 200, path);
+    }
     const landing = await get("/");
     assert.equal(landing.status,200);
     assert.match(await landing.text(),/wg3\.wasfai\.com/i);
