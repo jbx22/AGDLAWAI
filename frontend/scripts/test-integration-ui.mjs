@@ -45,6 +45,15 @@ async function exercisePasswordLogin(browser, origin, credentials) {
                 await page.locator("#workspace-sidebar").waitFor({state:"attached"});
                 await page.goto(origin + "/login?callbackUrl=" + encodeURIComponent("/api/auth/session"));
                 await page.waitForURL(origin + "/assistant");
+                const secondTab = await context.newPage();
+                let sessionReads = 0;
+                secondTab.on("request", req => {
+                    if (new URL(req.url()).pathname === "/api/auth/session") sessionReads++;
+                });
+                await secondTab.goto(origin + "/assistant");
+                await secondTab.locator("#workspace-sidebar").waitFor({state:"attached"});
+                await secondTab.waitForLoadState("networkidle");
+                assert.ok(sessionReads <= 2, "Opening the workspace repeatedly fetched the session");
             }
         } finally {
             await context.close();
@@ -60,9 +69,6 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         await exercisePasswordLogin(browser,origin,credentials);
         await exerciseGoogleAuth(browser,origin,google,sql);
         const context=await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
-        await context.addCookies([...cookies.values()].map(pair=>{
-            const i=pair.indexOf("=");return {url:origin,name:pair.slice(0,i),value:pair.slice(i+1)};
-        }));
         const page=await context.newPage();
         const errors=[];
         page.on("pageerror",err=>errors.push(err.message));
@@ -86,9 +92,13 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
             for (const route of ["/signup","/login","/terms","/privacy","/subscription","/contact"]) {
                 const response = await page.goto(origin + prefix + route);
                 assert.equal(response.status(),200);
+                assert.equal(new URL(page.url()).pathname, prefix + route);
                 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route + " overflow");
             }
         }
+        await context.addCookies([...cookies.values()].map(pair=>{
+            const i=pair.indexOf("=");return {url:origin,name:pair.slice(0,i),value:pair.slice(i+1)};
+        }));
         await page.goto(origin + "/projects");
         const openSidebar = page.getByRole("button", {name:"Open sidebar",exact:true});
         await openSidebar.tap();
