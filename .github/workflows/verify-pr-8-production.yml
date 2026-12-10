@@ -1,0 +1,48 @@
+name: Verify PR 8 in production
+on:
+  push:
+    branches: [release/pr-8-production]
+permissions:
+  contents: read
+jobs:
+  public-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cbbcaf28c506c60df694027065e9adb1c3208310
+          persist-credentials: false
+      - name: Check AGD origin, public edge, database and Word pilot
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+          let success = true;
+          for (const host of ['agd-origin.wasfai.com','agdlawai.com']) {
+            for (const path of ['/api/health','/word/manifest.xml','/word/taskpane.js','/api/review-jobs']) {
+              try {
+                const r = await fetch('https://'+host+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(10000)});
+                const body = Buffer.from(await r.arrayBuffer());
+                const report = {host,path,status:r.status,origin:r.headers.get('x-agd-origin'),edge:r.headers.get('server')};
+                let matches;
+                if (path === '/api/health') {
+                  const health = JSON.parse(body.toString() || '{}');
+                  Object.assign(report,{version:health.version,database:health.database,migrations:health.migrations});
+                  matches = r.ok && health.ok === true && health.database === 'postgres' && health.migrations === 6 && health.version === '1.2.0';
+                } else if (path.startsWith('/word/')) {
+                  matches = r.ok && hash(body) === hash(await readFile('frontend/public'+path));
+                } else matches = r.status === 401;
+                if (host==='agdlawai.com') matches = matches && report.origin==='coolify';
+                console.log(JSON.stringify({...report,matches}));
+                success &&= matches;
+              } catch(err) {
+                console.log(JSON.stringify({host,path,error:err.cause?.code || err.name,detail:err.name==='SyntaxError'?'Expected JSON health response':'Request failed'}));
+                success = false;
+              }
+            }
+          }
+          if (!success) process.exitCode = 1;
+          JS
