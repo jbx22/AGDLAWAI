@@ -110,5 +110,5 @@ export async function GET(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("id") ?? undefined;
     const verified = id ? await fetchVerifiedInvoice(id) : null;
     const applied = verified ? await applyPaidSubscription(verified) : false;
-    return NextResponse.redirect(new URL(`/subscription?payment=${applied && process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_") ? "test_return" : applied ? "success" : "pending"}`, req.url), 303);
+    return NextResponse.redirect(new URL(`/subscription?payment=${applied && process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_") ? "test_return" : applied ? "success" : "pending"}`, process.env.AUTH_URL || req.url), 303);
 }

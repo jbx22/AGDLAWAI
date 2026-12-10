@@ -13,7 +13,8 @@ type MoyasarInvoice = {
 function appUrl(req: NextRequest): string {
     return (
         process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
-        `${req.nextUrl.protocol}//${req.nextUrl.host}`
+        process.env.AUTH_URL?.replace(/\/$/, "") ||
+        req.nextUrl.origin
     );
 }
 
