@@ -22,13 +22,18 @@ Configure the AGD sender and test delivery before enabling AGD_VERIFIED_TRIAL_EN
 or AGD_EMAIL_REMINDERS_ENABLED. Moyasar checkout requires an AGD merchant key.
 Renewals use invoice checkout.
 
+To enable Google sign-up and sign-in, register a Google OAuth web application with
+`https://agdlawai.com/api/auth/callback/google` as an authorized redirect URI.
+Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` on the AGD service and redeploy.
+Both entry points request basic identity scopes. Google Drive has its own configuration.
+
 ## Architecture
 
 | Layer | Stack |
 |---|---|
 | **Framework** | Next.js 16 (App Router, Turbopack) |
 | **Database** | Private PostgreSQL + Drizzle ORM |
-| **Auth** | Auth.js v5 (NextAuth) + credentials provider |
+| **Auth** | Auth.js v5 with password and Google sign-in |
 | **Storage** | Cloudflare R2 (S3-compatible) |
 | **i18n** | next-intl (Arabic/English bilingual) |
 | **UI** | TailwindCSS, shadcn/ui, Framer Motion, Radix UI |
@@ -79,6 +84,7 @@ See `frontend/.env.example` for the full list:
 | `DATABASE_URL` | Private PostgreSQL connection string |
 | `AUTH_SECRET` | Auth.js secret (`openssl rand -base64 32`) |
 | `AUTH_URL` | App URL (e.g. `http://localhost:3000`) |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in web client ID and secret |
 | `R2_*` | Cloudflare R2 credentials & bucket |
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | AI provider keys |
 

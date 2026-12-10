@@ -4,11 +4,12 @@ import {spawn} from "node:child_process";
 import {createHash,randomBytes,randomUUID,scryptSync} from "node:crypto";
 import {setTimeout as delay} from "node:timers/promises";
 import postgres from "postgres";
+import {startGoogleFixture} from "./fixtures/google-oidc.mjs";
 
 const dsn = new URL(process.env.DATABASE_URL);
 if (dsn.hostname !== "127.0.0.1" || dsn.pathname !== "/agd_test") throw Error("Disposable CI database required");
 const sql = postgres(dsn.toString(),{max:2,prepare:false});
-const origin = "http://127.0.0.1:3411";
+const origin = "http://localhost:3411";
 const password = randomBytes(18).toString("hex");
 let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
 let priorToolActivity = false;
@@ -50,9 +51,11 @@ const localModel = createServer(async(req,res) => {
     res.end(JSON.stringify({choices:[{finish_reason:data.messages.at(-1)?.content.includes("truncate-fixture") ? "length" : "stop",message:{content:"Synthetic proposed clause."}}]}));
 });
 await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
-const server = spawn(process.execPath,[".next/standalone/server.js"],{stdio:"inherit",env:{
+const google = await startGoogleFixture(origin);
+const server = spawn(process.execPath,["--import","./scripts/fixtures/google-discovery.mjs",".next/standalone/server.js"],{stdio:"inherit",env:{
     ...process.env,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
     AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
+    AUTH_GOOGLE_ID:google.clientId,AUTH_GOOGLE_SECRET:google.clientSecret,AGD_TEST_GOOGLE_ORIGIN:google.origin,
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
     AGD_OLLAMA_URL:"http://127.0.0.1:"+localModel.address().port,AGD_OLLAMA_MODEL:"ci-model"
 }});
@@ -80,7 +83,8 @@ async function signIn() {
 function json(method,data) { return {method,headers:{"content-type":"application/json"},body:JSON.stringify(data)}; }
 try {
     let ready=false;
-    for(let i=0;i<50;i++) {
+    for(let i=0;i<240;i++) {
+        assert.equal(server.exitCode, null, "Next.js exited during startup");
         try { if ((await fetch(origin+"/api/auth/csrf")).ok) { ready=true;break; } } catch {}
         await delay(250);
     }
@@ -153,7 +157,7 @@ try {
     assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
     const {exerciseUI}=await import("./test-integration-ui.mjs");
-    await exerciseUI(origin,owner.cookies,project.id,chat.id);
+    await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql);
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
     const team=await owner.request("/api/projects/"+project.id+"/chat",json("POST",{
@@ -185,5 +189,5 @@ try {
     assert.equal((await other.request("/api/clause-review",json("POST",{...clause,instruction:"truncate-fixture"}))).status,422);
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {
-    server.kill(); localModel.close(); await sql.end();
+    server.kill(); localModel.close(); google.close(); await sql.end();
 }

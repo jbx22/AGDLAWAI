@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {Document, Packer, Paragraph} from "docx";
+import {exerciseGoogleAuth} from "./fixtures/google-oidc.mjs";
 
 async function assertArabicFont(page, selector) {
     await page.locator(selector).first().waitFor({state:"visible"});
@@ -21,11 +22,12 @@ async function assertArabicFont(page, selector) {
     }
 }
 
-export async function exerciseUI(origin,cookies,projectId,chatId) {
+export async function exerciseUI(origin,cookies,projectId,chatId,google,sql) {
     const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
     const {chromium}=require("playwright-core");
     const browser=await chromium.launch({channel:"chrome",headless:true});
     try {
+        await exerciseGoogleAuth(browser,origin,google,sql);
         const context=await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
         await context.addCookies([...cookies.values()].map(pair=>{
             const i=pair.indexOf("=");return {url:origin,name:pair.slice(0,i),value:pair.slice(i+1)};
@@ -136,7 +138,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
         await context.route("https://wg3.wasfai.com/**",route=>route.fulfill({contentType:"text/html",body:`
           <script>
             const nonce=()=>location.hash.slice("#agd-import=".length);
-            const peer="http://127.0.0.1:3411";
+            const peer=${JSON.stringify(origin)};
             addEventListener("message",event=>{
               if(event.origin!==peer||event.source!==opener||event.data.nonce!==nonce()||event.data.type!=="agd:pdf")return;
               if(new TextDecoder().decode(event.data.file).startsWith("%PDF-")) opener.postMessage({type:"wg3:received",nonce:nonce()},peer);
