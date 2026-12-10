@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   public-release:
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -13,6 +14,16 @@ jobs:
         with:
           ref: cbbcaf28c506c60df694027065e9adb1c3208310
           persist-credentials: false
+      - name: Verify deployment readiness for the existing AGD application
+        env:
+          DEPLOY_URL: ${{ secrets.COOLIFY_WEBHOOK }}
+          DEPLOY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$DEPLOY_URL" ] || [ -z "$DEPLOY_TOKEN" ]; then
+            echo "::warning::AGD Coolify deployment credentials are unavailable to this production release job."
+          else
+            echo "AGD deployment credentials are configured."
+          fi
       - name: Check AGD origin, public edge, database and Word pilot
         shell: bash
         run: |
