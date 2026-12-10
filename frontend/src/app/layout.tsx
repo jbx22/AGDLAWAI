@@ -48,7 +48,7 @@ export default function RootLayout({
     return (
         <html lang="en" dir="ltr" suppressHydrationWarning>
             <head>
-                <meta name="theme-color" content="#f7f8ef" />
+                <meta name="theme-color" content="#f8f6ee" />
                 <meta
                     name="viewport"
                     content="width=device-width, initial-scale=1, viewport-fit=cover"

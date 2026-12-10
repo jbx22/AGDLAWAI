@@ -82,6 +82,12 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
             assert.equal(style.direction, direction);
             assert.ok(["start", side].includes(style.textAlign), `Unexpected headline alignment at ${path}`);
         }
+        await page.getByRole("searchbox").fill("الإثبات");
+        await page.getByRole("search").getByRole("button", { name: "Search" }).tap();
+        await page.waitForURL(url => url.pathname === "/legal-resources" && url.searchParams.get("q") === "الإثبات");
+        await page.waitForFunction(() => document.querySelector("#law-search")?.value === "الإثبات");
+        await page.getByRole("link", { name: "نظام الإثبات", exact: true }).waitFor();
+        await page.goto(origin + "/en");
         await page.getByRole("button", {name:"Menu",exact:true}).tap();
         await page.getByRole("link", {name:"Pricing",exact:true}).tap();
         assert.equal(new URL(page.url()).hash, "#pricing");

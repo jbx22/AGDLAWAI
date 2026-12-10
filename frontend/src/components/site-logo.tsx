@@ -24,10 +24,10 @@ export function SiteLogo({
 
     const logo = (
         <div className={`flex items-center gap-2 ${className}`}>
-            <div className="relative flex-shrink-0 overflow-hidden rounded-md bg-white">
+            <div className="relative shrink-0">
                 <img
                     src="/agd-logo.svg"
-                    alt="AGD LAW AI"
+                    alt=""
                     width={markSize}
                     height={markSize}
                     className="block object-contain"
@@ -36,11 +36,10 @@ export function SiteLogo({
             </div>
             <div className={`flex flex-col ${animate ? "sidebar-fade-in" : ""}`}>
                 <span dir="ltr" className={`font-bold tracking-tight leading-none ${titleSize}`}>
-                    <span className="text-[#173f35]">AGD</span>
-                    <span className="text-[#746039]"> LAW AI</span>
+                    <span className="text-forest">AGD Law AI</span>
                 </span>
-                <span className={`text-[#746039] font-medium tracking-wider ${arabicSize}`}>
-                    الذكاء القانوني للعقود
+                <span className={`text-forest font-medium ${arabicSize}`}>
+                    البحث القانوني الذكي
                 </span>
             </div>
         </div>

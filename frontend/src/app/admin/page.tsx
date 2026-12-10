@@ -322,9 +322,7 @@ export default function AdminPage() {
       <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gray-900 text-white">
-              <LayoutDashboard className="h-4 w-4" />
-            </div>
+            <img src="/agd-logo.svg" alt="AGD Law AI" width="36" height="36" />
             <div>
               <h1 className="text-sm font-semibold text-gray-900">
                 Admin Console

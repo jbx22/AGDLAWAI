@@ -16,14 +16,14 @@ export default function GlobalError({
             <head>
                 <title>Something went wrong â€“ AGD LAW AI</title>
                 <style>{`
-                    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=EB+Garamond:wght@400;500&display=swap');
+                    @import url('/fonts/almarai.css');
                     
                     * { margin: 0; padding: 0; box-sizing: border-box; }
                     
                     body {
-                        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-                        background-color: #ffffff;
-                        color: #111;
+                        font-family: 'Almarai', -apple-system, BlinkMacSystemFont, sans-serif;
+                        background-color: #f8f6ee;
+                        color: #0f3d2e;
                         min-height: 100vh;
                         display: flex;
                         align-items: center;
@@ -37,10 +37,10 @@ export default function GlobalError({
                     }
 
                     .error-title {
-                        font-family: 'EB Garamond', Georgia, serif;
+                        font-family: 'Almarai', Georgia, serif;
                         font-size: 1.75rem;
                         font-weight: 400;
-                        color: #111;
+                        color: #0f3d2e;
                         margin-bottom: 0.75rem;
                     }
 
@@ -59,17 +59,17 @@ export default function GlobalError({
                         border-radius: 0.5rem;
                         font-size: 0.875rem;
                         font-weight: 500;
-                        font-family: 'Inter', sans-serif;
+                        font-family: 'Almarai', sans-serif;
                         cursor: pointer;
                         transition: all 0.15s ease;
                         text-decoration: none;
                         border: none;
-                        background-color: rgb(0, 136, 255);
+                        background-color: #285e43;
                         color: white;
                     }
 
                     .btn-back:hover {
-                        background-color: rgb(0, 120, 230);
+                        background-color: #0f3d2e;
                     }
 
                     .btn-back:active {
@@ -79,6 +79,7 @@ export default function GlobalError({
             </head>
             <body>
                 <div className="error-container">
+                    <img src="/agd-logo.svg" alt="AGD Law AI" width="52" height="52" />
                     <h1 className="error-title">Something went wrong</h1>
                     <p className="error-message">
                         We encountered an unexpected error. This has been logged

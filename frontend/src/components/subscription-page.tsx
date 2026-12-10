@@ -234,16 +234,16 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
       <SiteLogo size="sm" asLink href={prefix || "/"} />
       <Link href={isAuthenticated ? "/account" : prefix + "/login"}>{isAuthenticated ? (ar ? "حسابي" : "My account") : (ar ? "تسجيل الدخول" : "Log in")}</Link>
     </nav>
-    <header className="rounded-2xl border bg-[#e6efe2] p-5 md:p-8">
+    <header className="rounded-2xl border bg-secondary p-5 md:p-8">
       <h1 className="text-3xl font-extrabold">{t.title}</h1>
       <p className="mt-2 leading-7">{t.subtitle}</p>
       {isAuthenticated && profile && <p className="mt-3 text-sm font-bold">{t.currentPlan(profile.tier)}</p>}
       {billing?.currentPeriodEnd && <p className="mt-2 text-sm">{billing.status === "expired" ? (ar ? "انتهت الفترة المدفوعة في " : "Paid term ended on ") : (ar ? "تنتهي الفترة المدفوعة في " : "Paid term ends on ")}{formatDate(billing.currentPeriodEnd)}</p>}
     </header>
     <p className="text-sm leading-7">{ar ? "تغطي الباقات أدوات المنصة ومسودات الذكاء الاصطناعي. التجديد يدوي عند نهاية الفترة المدفوعة." : "Plans cover the software and AI-assisted drafts. Renew manually at the end of a paid term."}</p>
-    {testMode && <p role="note" className="rounded-xl border bg-[#ede6f4] p-4 text-sm font-bold">{ar ? "الدفع تجريبي. استخدم بيانات اختبار ميسر فقط. لن يُخصم مبلغ أو تتفعّل باقة مدفوعة." : "Test checkout. Use Moyasar test payment details only. No money is charged and your subscription stays the same."}</p>}
-    {payment === "test_return" && <p role="status" className="rounded-xl border bg-[#e4efe2] p-4">{ar ? "عدت من الدفع التجريبي. يمكنك مراجعة الفواتير الفعلية أدناه." : "You have returned from test checkout. Your actual paid invoices are listed below."}</p>}
-    {!checkoutEnabled && <p className="rounded-xl border bg-[#faeadf] p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
+    {testMode && <p role="note" className="rounded-xl border bg-lilac p-4 text-sm font-bold">{ar ? "الدفع تجريبي. استخدم بيانات اختبار ميسر فقط. لن يُخصم مبلغ أو تتفعّل باقة مدفوعة." : "Test checkout. Use Moyasar test payment details only. No money is charged and your subscription stays the same."}</p>}
+    {payment === "test_return" && <p role="status" className="rounded-xl border bg-secondary p-4">{ar ? "عدت من الدفع التجريبي. يمكنك مراجعة الفواتير الفعلية أدناه." : "You have returned from test checkout. Your actual paid invoices are listed below."}</p>}
+    {!checkoutEnabled && <p className="rounded-xl border bg-peach p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
     {payment && messages[payment] && <p role="status" className="rounded-xl border bg-[#f4ecda] p-4">{messages[payment]}</p>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {ordered.map(plan => {

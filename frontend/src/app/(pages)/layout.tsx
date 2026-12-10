@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { SiteLogo } from "@/components/site-logo";
 import { PanelLeft } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { ChatHistoryProvider } from "@/app/contexts/ChatHistoryContext";
@@ -54,11 +55,9 @@ export default function BizLawLayout({
 
     if (!isAuthenticated && pathname === "/legal-resources") {
         return (
-            <div className="min-h-dvh bg-[#f7f5ef]">
+            <div className="min-h-dvh bg-paper">
                 <header className="border-b bg-white px-4 py-3">
-                    <Link href="/" className="inline-flex min-h-11 items-center font-bold text-[#151827]">
-                        AGD LAW AI
-                    </Link>
+                    <SiteLogo size="sm" asLink />
                 </header>
                 <main>{children}</main>
             </div>
@@ -75,11 +74,11 @@ export default function BizLawLayout({
 
     if (!isAuthenticated) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[#f7f5ef]">
+            <div className="flex min-h-screen items-center justify-center bg-paper">
                 <div className="text-center max-w-md px-6">
-                    <h1 className="text-2xl font-bold text-[#151827] mb-4">الرجاء تسجيل الدخول</h1>
+                    <h1 className="text-2xl font-bold text-forest mb-4">الرجاء تسجيل الدخول</h1>
                     <p className="text-[#55565c] mb-6">يجب تسجيل الدخول للوصول إلى هذه الصفحة.</p>
-                    <Link href="/login" className="inline-flex items-center gap-2 rounded-md bg-[#c9a84c] px-5 py-3 text-sm font-bold text-[#151827] transition hover:bg-[#d9ba65]">
+                    <Link href="/login" className="inline-flex items-center gap-2 rounded-md bg-secondary px-5 py-3 text-sm font-bold text-forest transition hover:bg-sage">
                         تسجيل الدخول
                     </Link>
                 </div>
@@ -92,10 +91,10 @@ export default function BizLawLayout({
             <SidebarContext.Provider
                 value={{ setSidebarOpen: setOpen }}
             >
-                <div className="h-dvh bg-background flex flex-col">
+                <div className="workspace-shell h-dvh bg-background flex flex-col">
                     <div className="flex-1 flex overflow-hidden">
                         {mobileOpen && <button type="button" tabIndex={-1} aria-label="Close navigation"
-                            onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-[#163c33]/30 md:hidden" />}
+                            onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-forest/30 md:hidden" />}
                         <div ref={sidebar} id="workspace-sidebar" className="shrink-0">
                         <AppSidebar
                             isOpen={isSidebarOpen}
@@ -116,7 +115,7 @@ export default function BizLawLayout({
                                 >
                                     <PanelLeft className="h-4 w-4" />
                                 </button>
-                                <span className="text-sm font-bold text-primary" dir="ltr">AGD LAW AI</span>
+                                <SiteLogo size="sm" asLink href="/assistant" />
                             </div>
                             <main className="flex-1 overflow-y-auto md:overflow-hidden w-full h-full">
                                 {children}

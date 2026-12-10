@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { WorkspaceResourceLinks } from "@/app/components/shared/WorkspaceResourceLinks";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
-import { BizLawIcon } from "@/components/chat/mike-icon";
+import { SiteLogo } from "@/components/site-logo";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { SelectAssistantProjectModal } from "./SelectAssistantProjectModal";
 import { ContractRiskMatrix } from "./ContractRiskMatrix";
@@ -50,12 +50,12 @@ export function InitialView({ onSubmit }: InitialViewProps) {
     return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto px-3 sm:px-6">
             <div className="mx-auto my-auto w-full max-w-4xl py-6">
-                <header className="mb-5 flex items-center justify-center gap-3" dir="rtl">
-                    <BizLawIcon size={35} />
-                    <div><h1 className="text-xl font-semibold sm:text-3xl">AGD LAW AI</h1><p className="text-xs text-slate-600">{english?"Your contract and business assistant":"مساعدك الذكي للعقود والأعمال"}</p></div>
+                <header className="assistant-masthead mb-5 flex items-center justify-center gap-3" dir="rtl">
+                    <SiteLogo size="sm" />
+                    <h1 className="sr-only">{english ? "Contract assistant" : "مساعد العقود"}</h1>
                 </header>
                 <div dir={english?"ltr":"rtl"} className="mb-4"><div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{english?"How can we help today?":"كيف يمكننا مساعدتك اليوم؟"}</h2><button type="button" onClick={()=>setEnglish(v=>!v)} className="min-h-11 rounded-lg border px-3 text-sm">{english?"العربية":"English"}</button></div><p className="mt-1 text-xs text-slate-600">{username}</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="text-sm">{english?"Your party / role":"صفتك أو طرفك في العقد"}<input value={party} maxLength={150} onChange={e=>setParty(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3" /></label><label className="text-sm">{english?"Governing law / jurisdiction":"النظام الحاكم / الاختصاص"}<input value={jurisdiction} maxLength={150} onChange={e=>setJurisdiction(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3"/></label></div></div>
-                <section aria-label={english?"Contract tools":"أدوات العقود"} dir={english?"ltr":"rtl"} className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <section aria-label={english?"Contract tools":"أدوات العقود"} dir={english?"ltr":"rtl"} className="contract-actions mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {LEGAL_QUICK_ACTIONS.map((action) => (
                         <button key={action.id} type="button"
                             onClick={() => choose(action.id)} aria-pressed={selected===action.id}
