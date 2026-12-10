@@ -1,5 +1,9 @@
 "use client";
 
+import { useSelectedModel } from "@/app/hooks/useSelectedModel";
+import { useUserProfile } from "@/contexts/UserProfileContext";
+import { isModelAvailable } from "@/app/lib/modelAvailability";
+import { ModelToggle } from "../assistant/ModelToggle";
 import { TamPdfTools } from "../shared/TamPdfTools";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,11 +40,14 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         <button
             type="button"
             onClick={onToggle}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${on ? "bg-gray-900" : "bg-gray-200"}`}
+            role="switch"
+            aria-checked={on}
+            aria-label="Create in a project"
+            className="inline-flex min-h-11 w-11 items-center"
         >
-            <span
-                className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${on ? "translate-x-4" : "translate-x-0"}`}
-            />
+            <span className={`inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${on ? "bg-gray-900" : "bg-gray-200"}`}>
+                <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : "translate-x-0"}`} />
+            </span>
         </button>
     );
 }
@@ -67,7 +74,7 @@ function SimpleProjectPicker({
         : projects;
 
     return (
-        <div className="relative">
+        <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
             <input
                 type="text"
                 value={selectedId ? (selected?.name ?? "") : search}
@@ -77,13 +84,13 @@ function SimpleProjectPicker({
                     onSelect(null);
                 }}
                 onFocus={() => setOpen(true)}
-                onBlur={() => setTimeout(() => setOpen(false), 150)}
                 placeholder="Select a project…"
                 className="w-full text-xs text-gray-700 placeholder:text-gray-400 bg-gray-50 border border-gray-200 rounded-md px-3 py-2 outline-none"
             />
             {selectedId && (
                 <button
-                    onMouseDown={() => {
+                    aria-label="Clear selected project"
+                    onClick={() => {
                         onSelect(null);
                         setSearch("");
                     }}
@@ -102,12 +109,13 @@ function SimpleProjectPicker({
                         filtered.map((p) => (
                             <button
                                 key={p.id}
-                                onMouseDown={() => {
+                                onMouseDown={event => event.preventDefault()}
+                                onClick={() => {
                                     onSelect(p.id);
                                     setSearch("");
                                     setOpen(false);
                                 }}
-                                className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 text-gray-700"
+                                className="w-full min-h-11 flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 text-gray-700"
                             >
                                 <Folder className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                                 {p.name}
@@ -298,6 +306,8 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
     );
     const [docSearch, setDocSearch] = useState("");
     const [assistantPrompt, setAssistantPrompt] = useState("");
+    const [model, setModel] = useSelectedModel();
+    const { profile } = useUserProfile();
     const [launchError, setLaunchError] = useState("");
     const [saving, setSaving] = useState(false);
 
@@ -345,6 +355,7 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
 
     if (!workflow) return null;
     const wf = selected ?? workflow;
+    const modelAvailable = !profile?.apiKeys || isModelAvailable(model, profile.apiKeys, profile.tier);
 
     // ---------------------------------------------------------------------------
     // Handlers
@@ -371,6 +382,7 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                     role: "user",
                     content,
                     workflow: { id: wf.id, title: wf.title },
+                    model,
                     files: files.length > 0 ? files : undefined,
                 },
             ]);
@@ -692,15 +704,14 @@ export function DisplayWorkflowModal({ workflows, workflow, onClose }: Props) {
                         </div>
 
                         <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between shrink-0">
-                            <span className="text-xs text-gray-400">
-                                {!inProject && selectedDocIds.size > 0
-                                    ? `${selectedDocIds.size} selected`
-                                    : ""}
-                            </span>
+                            <div>
+                                <ModelToggle value={model} onChange={setModel} tier={profile?.tier} apiKeys={profile?.apiKeys} />
+                                {!modelAvailable && <a className="text-sm underline" href="/account/models">Configure model access</a>}
+                            </div>
                             <button
                                 onClick={handleStartChat}
                                 disabled={
-                                    saving || (inProject && !selectedProjectId)
+                                    saving || !modelAvailable || (inProject && !selectedProjectId)
                                 }
                                 className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
                             >

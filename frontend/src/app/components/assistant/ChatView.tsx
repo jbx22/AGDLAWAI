@@ -4,7 +4,7 @@ import { useCallback, useState, useRef, useEffect } from "react";
 import { ArrowDown } from "lucide-react";
 import { UserMessage } from "./UserMessage";
 import { AssistantMessage } from "./AssistantMessage";
-import { ChatInput } from "./ChatInput";
+import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import {
     AssistantSidePanel,
     type AssistantSidePanelTab,
@@ -327,6 +327,7 @@ export function ChatView({
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const latestUserMessageRef = useRef<HTMLDivElement>(null);
+    const composer = useRef<ChatInputHandle>(null);
     const chatInputRef = useRef<HTMLDivElement>(null);
     const hasScrolledRef = useRef(false);
     const [messagesVisible, setMessagesVisible] = useState(false);
@@ -576,6 +577,7 @@ export function ChatView({
                     <div className="w-full max-w-4xl mx-auto px-4 md:px-6">
                         <div className="w-full rounded-t-[20px] bg-white">
                             <ChatInput
+                                ref={composer}
                                 onSubmit={handleChat}
                                 onCancel={cancel}
                                 isLoading={isResponseLoading}
@@ -594,7 +596,10 @@ export function ChatView({
             <AssistantWorkflowModal
                 open={workflowModalOpen}
                 onClose={() => setWorkflowModalOpen(false)}
-                onSelect={() => setWorkflowModalOpen(false)}
+                onSelect={workflow => {
+                    composer.current?.selectWorkflow(workflow);
+                    setWorkflowModalOpen(false);
+                }}
                 initialWorkflowId={workflowModalInitialId}
             />
 
