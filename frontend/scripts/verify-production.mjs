@@ -34,9 +34,19 @@ async function inspectRoute(url){
 }
 await inspectRoute("https://agd-origin.wasfai.com/api/health");
 await inspectRoute(target+"/api/health");
-for(let i=0;i<12;i++){
-    try { await check(); console.log("Public release checks passed"); break; }
-    catch(err) { console.log("Release check:",err.message); if(i===11) throw err; await delay(20000); }
+// Coolify builds on the origin while the previous healthy revision continues serving traffic.
+const rolloutDeadline = Date.now() + 10 * 60_000;
+while (true) {
+    try {
+        await check();
+        console.log("Public release checks passed");
+        break;
+    } catch (err) {
+        console.log("Release check:", err.message);
+        const remaining = rolloutDeadline - Date.now();
+        if (remaining <= 0) throw err;
+        await delay(Math.min(20_000, remaining));
+    }
 }
 
 async function verifyCustomer() {

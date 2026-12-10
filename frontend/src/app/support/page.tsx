@@ -44,7 +44,7 @@ export default function SupportPage() {
         {
             value: "question",
             label: "سؤال",
-            description: "اسأل عن استخدام جبل بيز لو",
+            description: "اسأل عن استخدام منصة AGD LAW AI",
         },
         {
             value: "other",
