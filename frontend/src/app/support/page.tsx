@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { Send, CheckCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { SiteLogo } from "@/components/site-logo";
 import { useAuth } from "@/contexts/AuthContext";
 
 type FeedbackType = "bug" | "feature" | "question" | "other";
@@ -13,11 +13,18 @@ export default function SupportPage() {
     const pathname = usePathname();
     const { user, isAuthenticated, authLoading } = useAuth();
 
+    const [queryEnglish, setQueryEnglish] = useState(false);
+    useEffect(() => { setQueryEnglish(new URLSearchParams(window.location.search).get("lang") === "en"); }, []);
+    const english = pathname?.startsWith("/en/") || queryEnglish;
+    const dir = english ? "ltr" : "rtl";
+    const home = english ? "/en" : "/";
+    const brand = <SiteLogo asLink size="sm" href={home} />;
+
     useEffect(() => {
         if (!authLoading && !isAuthenticated) {
-            router.push("/");
+            router.replace((english ? "/en/login" : "/login") + "?callbackUrl=" + encodeURIComponent(english ? "/en/support" : "/support"));
         }
-    }, [authLoading, isAuthenticated, pathname, router]);
+    }, [authLoading, isAuthenticated, english, router]);
     const [feedbackType, setFeedbackType] = useState<FeedbackType>("question");
     const [subject, setSubject] = useState("");
     const [message, setMessage] = useState("");
@@ -33,23 +40,23 @@ export default function SupportPage() {
     }[] = [
         {
             value: "bug",
-            label: "بلاغ عن مشكلة",
-            description: "أبلغنا عن شيء لا يعمل كما يجب",
+            label: english ? "Report a problem" : "بلاغ عن مشكلة",
+            description: english ? "Tell us what went wrong" : "أبلغنا عن شيء لا يعمل كما يجب",
         },
         {
             value: "feature",
-            label: "اقتراح ميزة",
-            description: "اقترح ميزة جديدة أو تحسيناً",
+            label: english ? "Suggest a feature" : "اقتراح ميزة",
+            description: english ? "Share an idea for an improvement" : "اقترح ميزة جديدة أو تحسيناً",
         },
         {
             value: "question",
-            label: "سؤال",
-            description: "اسأل عن استخدام منصة AGD LAW AI",
+            label: english ? "Ask a question" : "سؤال",
+            description: english ? "Get help using AGD Law AI" : "اسأل عن استخدام منصة AGD LAW AI",
         },
         {
             value: "other",
-            label: "أخرى",
-            description: "ملاحظات عامة أو استفسارات أخرى",
+            label: english ? "Other" : "أخرى",
+            description: english ? "Send general feedback" : "ملاحظات عامة أو استفسارات أخرى",
         },
     ];
 
@@ -78,40 +85,33 @@ export default function SupportPage() {
             setIsSubmitted(true);
         } catch (err) {
             console.error("Error submitting support request:", err);
-            setError("تعذر إرسال طلبك. يرجى المحاولة مرة أخرى.");
+            setError(english ? "Your request could not be sent. Please try again." : "تعذر إرسال طلبك. يرجى المحاولة مرة أخرى.");
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const locale =
-        pathname === "/en" ||
-        pathname?.startsWith("/en/") ||
-        (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "en")
-            ? "en"
-            : "ar";
-    const dir = locale === "ar" ? "rtl" : "ltr";
-
     if (isSubmitted) {
         return (
-            <div className="h-full flex items-center justify-center p-4" dir={dir}>
-                <div className="max-w-md w-full bg-white rounded-xl text-center">
+            <div className="min-h-dvh flex items-center justify-center bg-paper p-4" dir={dir} lang={english ? "en" : "ar"}>
+                <div className="max-w-md w-full border bg-white rounded-xl p-6 text-center">
+                    <div className="mb-5 flex justify-center">{brand}</div>
                     <div className="flex justify-center mb-4">
                         <div className="h-16 w-16 bg-green-100 rounded-full flex items-center justify-center">
                             <CheckCircle className="h-8 w-8 text-green-600" />
                         </div>
                     </div>
                     <h2 className="text-2xl font-semibold text-gray-900 mb-2">
-                        شكراً لك، تم استلام طلبك.
+                        {english ? "Your request has been received." : "شكراً لك، تم استلام طلبك."}
                     </h2>
                     <p className="text-gray-600 mb-6">
-                        سنتواصل معك قريباً عبر البريد الإلكتروني.
+                        {english ? "Our team will reply by email." : "سنتواصل معك قريباً عبر البريد الإلكتروني."}
                     </p>
                     <button
-                        onClick={() => router.push("/")}
+                        onClick={() => router.push(home)}
                         className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
                     >
-                        العودة للرئيسية
+                        {english ? "Back to home" : "العودة للرئيسية"}
                     </button>
                 </div>
             </div>
@@ -119,13 +119,14 @@ export default function SupportPage() {
     }
 
     return (
-        <div className="w-full flex flex-col px-6 h-full" dir={dir}>
+        <div className="min-h-dvh w-full bg-paper px-4 md:px-6" dir={dir} lang={english ? "en" : "ar"}>
             <div className="w-full max-w-4xl m-auto flex flex-col h-full">
                 {/* Fixed Header Section */}
-                <div className="flex-shrink-0 pt-6 md:pt-10 pb-0">
+                <div className="flex-shrink-0 pt-4 md:pt-8 pb-0">
+                    <div className="mb-5 flex min-h-11 items-center">{brand}</div>
                     <div className="mb-5">
-                        <h1 className="text-4xl font-medium font-eb-garamond text-gray-900 mb-3">
-                            الدعم
+                        <h1 className="text-2xl font-bold text-forest mb-3 md:text-4xl">
+                            {english ? "Support" : "الدعم"}
                         </h1>
                     </div>
                 </div>
@@ -137,7 +138,7 @@ export default function SupportPage() {
                             {/* Feedback Type Selection */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-3">
-                                    كيف يمكننا مساعدتك؟
+                                    {english ? "How can we help?" : "كيف يمكننا مساعدتك؟"}
                                 </label>
                                 <div className="grid grid-cols-2 gap-3">
                                     {feedbackTypes.map((type) => (
@@ -149,7 +150,7 @@ export default function SupportPage() {
                                             }
                                             className={`p-4 rounded-lg border-2 text-start transition-all ${
                                                 feedbackType === type.value
-                                                    ? "border-blue-600 bg-blue-50"
+                                                    ? "border-primary bg-secondary"
                                                     : "border-gray-200 hover:border-gray-300"
                                             }`}
                                         >
@@ -177,7 +178,7 @@ export default function SupportPage() {
                                         htmlFor="link"
                                         className="block text-sm font-medium text-gray-700 mb-2"
                                     >
-                                        رابط المشكلة (اختياري)
+                                        {english ? "Link to the issue (optional)" : "رابط المشكلة (اختياري)"}
                                     </label>
                                     <input
                                         type="url"
@@ -190,7 +191,7 @@ export default function SupportPage() {
                                         className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
                                     />
                                     <p className="text-xs text-gray-500 mt-1">
-                                        إذا كانت المشكلة داخل محادثة، افتح خيارات المحادثة من الشريط الجانبي ثم اختر مشاركة والصق الرابط هنا.
+                                        {english ? "You can paste the URL of the page where the problem occurred." : "يمكنك لصق رابط الصفحة التي واجهت فيها المشكلة."}
                                     </p>
                                 </div>
                             )}
@@ -201,7 +202,7 @@ export default function SupportPage() {
                                     htmlFor="subject"
                                     className="block text-sm font-medium text-gray-700 mb-2"
                                 >
-                                    الموضوع
+                                    {english ? "Subject" : "الموضوع"}
                                 </label>
                                 <input
                                     type="text"
@@ -219,13 +220,13 @@ export default function SupportPage() {
                                     htmlFor="message"
                                     className="block text-sm font-medium text-gray-700 mb-2"
                                 >
-                                    الرسالة
+                                    {english ? "Message" : "الرسالة"}
                                 </label>
                                 <textarea
                                     id="message"
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
-                                    placeholder="اكتب سؤالك أو المشكلة أو الاقتراح بالتفصيل..."
+                                    placeholder={english ? "Describe your question, issue or idea…" : "اكتب سؤالك أو المشكلة أو الاقتراح بالتفصيل..."}
                                     rows={5}
                                     className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-none"
                                     required
@@ -235,7 +236,7 @@ export default function SupportPage() {
                             {/* Email Display (if logged in) */}
                             {user?.email && (
                                 <div className="text-sm text-gray-500">
-                                    سنرد على:{" "}
+                                    {english ? "Reply address" : "سنرد على"}{" "}
                                     <span className="font-medium">
                                         {user.email}
                                     </span>
@@ -244,7 +245,7 @@ export default function SupportPage() {
 
                             {/* Error Message */}
                             {error && (
-                                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                                <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
                                     {error}
                                 </div>
                             )}
@@ -262,12 +263,12 @@ export default function SupportPage() {
                                 {isSubmitting ? (
                                     <>
                                         <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        <span>جار الإرسال...</span>
+                                        <span>{english ? "Sending…" : "جار الإرسال..."}</span>
                                     </>
                                 ) : (
                                     <>
                                         <Send className="h-4 w-4" />
-                                        <span>إرسال</span>
+                                        <span>{english ? "Send" : "إرسال"}</span>
                                     </>
                                 )}
                             </button>
