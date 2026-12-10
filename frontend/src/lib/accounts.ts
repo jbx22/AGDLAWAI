@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { userProfiles, users } from "@/db/schema";
+import { DEFAULT_TABULAR_MODEL } from "./llm/models";
 import { passwordFields } from "./accountPasswords";
 
 export async function createAccount(input: {
@@ -17,7 +18,7 @@ export async function createAccount(input: {
     if (!user) return null;
     await tx.insert(userProfiles).values({
       user_id: user.id, display_name: input.displayName, organisation: input.organisation,
-      role: input.role ?? "user", tabular_model: "gpt-5.6-luna",
+      role: input.role ?? "user", tabular_model: DEFAULT_TABULAR_MODEL,
     });
     return user;
   });

@@ -91,7 +91,8 @@ function connection(model: string, keys?: UserApiKeys) {
     }
     const key = keys?.deepseek?.trim() || process.env.DEEPSEEK_API_KEY?.trim();
     if (!key) throw Error("DeepSeek key required");
-    return {url:DEEPSEEK_CHAT_URL,key,model};
+    // Keep the model ID saved in AGD chats while using the provider's current Flash ID.
+    return {url:DEEPSEEK_CHAT_URL, key, model: model === "deepseek-v4-flash" ? "deepseek-flash" : model};
 }
 
 function toMessages(systemPrompt: string, messages: LlmMessage[]): ChatCompletionMessage[] {
