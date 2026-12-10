@@ -73,7 +73,6 @@ export default function LoginPage() {
             ? "en"
             : "ar";
     const dir = locale === "ar" ? "rtl" : "ltr";
-    const textAlign = locale === "ar" ? "text-right" : "text-left";
     const signupHref = locale === "ar" ? "/signup" : "/en/signup";
     const t = copy[locale];
 
@@ -103,7 +102,7 @@ export default function LoginPage() {
             <div className="w-full max-w-md">
                 <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-4">
                     <div className="flex justify-between items-center gap-4 mb-6">
-                        <h2 className={`text-2xl font-serif ${textAlign}`}>{t.title}</h2>
+                        <h2 className="text-2xl font-serif text-start">{t.title}</h2>
                         <div className="bg-gray-100 p-1 rounded-md flex text-xs font-medium">
                             <span className="text-gray-600 px-3 py-1 bg-white rounded-sm shadow-sm">
                                 {t.active}
@@ -114,7 +113,7 @@ export default function LoginPage() {
                         </div>
                     </div>
                     <form onSubmit={handleLogin} className="space-y-4">
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.email}
                             </label>
@@ -131,7 +130,7 @@ export default function LoginPage() {
                             />
                         </div>
 
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.password}
                             </label>

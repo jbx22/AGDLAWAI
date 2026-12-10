@@ -106,7 +106,6 @@ export default function SignupPage() {
             ? "en"
             : "ar";
     const dir = locale === "ar" ? "rtl" : "ltr";
-    const textAlign = locale === "ar" ? "text-right" : "text-left";
     const loginHref = locale === "ar" ? "/login" : "/en/login";
     const t = copy[locale];
 
@@ -183,7 +182,7 @@ export default function SignupPage() {
             <div className="w-full max-w-md">
                 <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-4">
                     <div className="flex justify-between items-center gap-4 mb-6">
-                        <h2 className={`text-2xl font-serif ${textAlign}`}>{t.title}</h2>
+                        <h2 className="text-2xl font-serif text-start">{t.title}</h2>
                         <div className="bg-gray-100 p-1 rounded-md flex text-xs font-medium">
                             <Link href={loginHref} className="px-3 py-1 text-gray-500 hover:text-gray-900">
                                 {t.login}
@@ -193,35 +192,35 @@ export default function SignupPage() {
                     </div>
 
                     <form onSubmit={handleSignup} className="space-y-4">
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.name} <span className="text-gray-400 font-normal">({t.optional})</span>
                             </label>
                             <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.namePlaceholder} className="w-full" />
                         </div>
 
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="organisation" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.organisation} <span className="text-gray-400 font-normal">({t.optional})</span>
                             </label>
                             <Input id="organisation" type="text" value={organisation} onChange={(e) => setOrganisation(e.target.value)} placeholder={t.organisationPlaceholder} className="w-full" />
                         </div>
 
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.email}
                             </label>
                             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder} autoComplete="new-email" required className="w-full" dir="ltr" />
                         </div>
 
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.password}
                             </label>
                             <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.passwordPlaceholder} autoComplete="new-password" required className="w-full" dir="ltr" />
                         </div>
 
-                        <div className={textAlign}>
+                        <div className="text-start">
                             <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
                                 {t.confirmPassword}
                             </label>

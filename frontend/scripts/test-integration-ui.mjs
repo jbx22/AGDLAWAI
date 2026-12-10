@@ -31,6 +31,16 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
         const page=await context.newPage();
         const errors=[];
         page.on("pageerror",err=>errors.push(err.message));
+        for (const [path, direction, side] of [["/", "rtl", "right"], ["/en", "ltr", "left"]]) {
+            await page.goto(origin + path);
+            const heading = page.locator("main h1").first();
+            const style = await heading.evaluate(node => {
+                const {direction, textAlign} = getComputedStyle(node);
+                return {direction, textAlign};
+            });
+            assert.equal(style.direction, direction);
+            assert.ok(["start", side].includes(style.textAlign), `Unexpected headline alignment at ${path}`);
+        }
         await page.route("https://appsforoffice.microsoft.com/**",route=>route.fulfill({contentType:"text/javascript",body:`
             window.officeFixture={clauses:["Synthetic selected clause","Synthetic selected clause"],selection:0,mode:"Off",applied:null,tracked:0};
             window.Office={HostType:{Word:"Word"},AsyncResultStatus:{Succeeded:"ok"},CoercionType:{Text:"text"},onReady:cb=>cb({host:"Word"}),
