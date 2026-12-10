@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAccount } from "@/lib/accounts";
+import { validAccountEmail } from "@/lib/accountEmail";
 import { validPassword } from "@/lib/accountPasswords";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     const email = typeof body?.email === "string" ? body.email.toLowerCase().trim() : "";
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validPassword(body?.password)) {
+    if (!validAccountEmail(email) || !validPassword(body?.password)) {
       return NextResponse.json({ detail: "Valid email and a 10–128 character password are required" }, { status: 400 });
     }
     const account = await createAccount({

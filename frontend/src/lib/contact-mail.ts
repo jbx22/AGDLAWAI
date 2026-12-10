@@ -3,11 +3,18 @@ import { Resend } from "resend";
 
 type Inquiry = { replyTo: string; subject: string; text: string };
 
-export async function deliverInquiry(message: Inquiry, support = false) {
-    const to = (support && process.env.SUPPORT_TO_EMAIL) || process.env.CONTACT_TO_EMAIL;
+function smtpConfigured() {
+    return Boolean(process.env.AGD_SMTP_HOST && process.env.AGD_SMTP_USER && process.env.AGD_SMTP_PASSWORD);
+}
+
+export function verifiedExplorerEnabled() {
+    return process.env.AGD_VERIFIED_TRIAL_ENABLED === "true" && Boolean(process.env.AUTH_SECRET) &&
+        (smtpConfigured() || Boolean(process.env.RESEND_API_KEY && process.env.CONTACT_FROM_EMAIL));
+}
+
+export async function deliverEmail(to: string, message: { replyTo?: string; subject: string; text: string }) {
     const from = process.env.CONTACT_FROM_EMAIL;
-    if (!to) return false;
-    if (process.env.AGD_SMTP_HOST && process.env.AGD_SMTP_USER && process.env.AGD_SMTP_PASSWORD) {
+    if (smtpConfigured()) {
         const mailer = nodemailer.createTransport({
             host: process.env.AGD_SMTP_HOST, port: 465, secure: true,
             auth: { user: process.env.AGD_SMTP_USER, pass: process.env.AGD_SMTP_PASSWORD },
@@ -21,4 +28,9 @@ export async function deliverInquiry(message: Inquiry, support = false) {
         ...message, from: from || "AGD LAW AI <onboarding@resend.dev>", to,
     });
     return !error;
+}
+
+export function deliverInquiry(message: Inquiry, support = false) {
+    const to = (support && process.env.SUPPORT_TO_EMAIL) || process.env.CONTACT_TO_EMAIL;
+    return to ? deliverEmail(to, message) : Promise.resolve(false);
 }

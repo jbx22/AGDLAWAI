@@ -1,5 +1,6 @@
 "use client";
 
+import { ExplorerActivation } from "@/components/explorer-activation";
 import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
@@ -249,18 +250,19 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
     {payment === "test_return" && <p role="status" className="rounded-xl border bg-secondary p-4">{ar ? "عدت من الدفع التجريبي. يمكنك مراجعة الفواتير الفعلية أدناه." : "You have returned from test checkout. Your actual paid invoices are listed below."}</p>}
     {!checkoutEnabled && <p className="rounded-xl border bg-peach p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
     {payment && messages[payment] && <p role="status" className="rounded-xl border bg-[#f4ecda] p-4">{messages[payment]}</p>}
+    <ExplorerActivation english={!ar} enabled={trialEnabled} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {ordered.map(plan => {
         const isPaid = plan.id === "business" || plan.id === "founder_pro";
         const current = isAuthenticated && profile?.tier === BILLING_PLANS[plan.id].tier && !(isPaid && billing?.status === "expired");
-        const signupHref = prefix + "/signup?callbackUrl=" + encodeURIComponent("/legal-resources");
+        const signupHref = prefix + "/signup?callbackUrl=" + encodeURIComponent(trialEnabled ? prefix + "/subscription?plan=explorer" : "/legal-resources");
         const loginHref = prefix + "/login?callbackUrl=" + encodeURIComponent(prefix + "/subscription?plan=" + plan.id);
         const billable = isPaid && checkoutEnabled && isAuthenticated;
         const action = plan.id === "enterprise" ? contact + "?topic=enterprise" : isPaid ? (checkoutEnabled ? loginHref : billingContact)
-          : isAuthenticated ? (trialEnabled ? "/legal-resources#explorer-trial" : "/legal-resources") : signupHref;
+          : isAuthenticated ? (trialEnabled && profile?.tier === "Free" ? "#explorer-trial" : "/legal-resources") : signupHref;
         const label = plan.id === "enterprise" ? (ar ? "تواصل مع المبيعات" : "Contact sales")
           : isPaid && !checkoutEnabled ? (ar ? "تواصل مع الفوترة" : "Contact billing")
-          : plan.id === "explorer" ? (isAuthenticated ? (ar ? "افتح الموارد المجانية" : "Open free resources") : (ar ? "ابدأ مجاناً" : "Start free"))
+          : plan.id === "explorer" ? (isAuthenticated ? (trialEnabled && profile?.tier === "Free" ? (ar ? "فعّل باقة المستكشف" : "Activate Explorer") : (ar ? "افتح الموارد المجانية" : "Open free resources")) : (ar ? "ابدأ مجاناً" : "Start free"))
           : testMode ? (ar ? "جرّب الدفع" : "Try test checkout")
           : billing?.status === "expired" && profile?.tier === BILLING_PLANS[plan.id].tier ? (ar ? "جدد الاشتراك" : "Renew subscription") : t.subscribe;
         return <article key={plan.id} className={`flex min-w-0 flex-col rounded-2xl border p-5 ${plan.featured ? "border-[#a4bba4] bg-[#e7eee3]" : "bg-white"}`}>

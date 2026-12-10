@@ -1,16 +1,12 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { validAccountEmail } from "@/lib/accountEmail";
+import { deliverEmail, verifiedExplorerEnabled } from "@/lib/contact-mail";
 import { and, eq, sql } from "drizzle-orm";
 import { requireAuth } from "@/app/api/auth-helpers";
 import { db } from "@/db";
 import { trialChallenges, userProfiles, users } from "@/db/schema";
 import { errorToResponse } from "@/lib/http-error";
-
-function trialReady() {
-  return process.env.AGD_VERIFIED_TRIAL_ENABLED === "true" &&
-    !!process.env.AUTH_SECRET && !!process.env.RESEND_API_KEY && !!process.env.CONTACT_FROM_EMAIL;
-}
 
 function digest(userId: string, nonce: string, code: string) {
   return createHmac("sha256", process.env.AUTH_SECRET!)
@@ -18,13 +14,14 @@ function digest(userId: string, nonce: string, code: string) {
 }
 
 export async function GET() {
-  return NextResponse.json({ enabled: trialReady() }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ enabled: verifiedExplorerEnabled() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
   try {
     const { userId, userEmail } = await requireAuth();
-    if (!trialReady()) return NextResponse.json({ detail: "Verification unavailable." }, { status: 503 });
+    if (!validAccountEmail(userEmail)) return NextResponse.json({ detail: "A single email address is required." }, { status: 400 });
+    if (!verifiedExplorerEnabled()) return NextResponse.json({ detail: "Verification unavailable." }, { status: 503 });
     const input = await req.json().catch(() => null);
     if (input?.action !== "send" && (input?.action !== "verify" || typeof input.code !== "string" || !/^\d{6}$/.test(input.code))) {
       return NextResponse.json({ detail: "Enter a six-digit verification code." }, { status: 400 });
@@ -80,13 +77,11 @@ export async function POST(req: NextRequest) {
     if ("detail" in result) return NextResponse.json({ detail: result.detail }, { status: result.status });
     if ("tier" in result) return NextResponse.json({ ok: true, tier: result.tier });
 
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const delivered = await resend.emails.send({
-      from: process.env.CONTACT_FROM_EMAIL!, to: userEmail,
-      subject: "رمز تفعيل باقة المستكشف | AGD LAW AI",
-      text: `رمز التحقق: ${result.code}\nYour code: ${result.code}\nThe code expires in 10 minutes.`,
-    }).catch(() => null);
-    if (!delivered || delivered.error) {
+    const delivered = await deliverEmail(userEmail, {
+      subject: "رمز تفعيل باقة المستكشف | AGD LAW AI Explorer verification",
+      text: `رمز التحقق: ${result.code}\nYour verification code is ${result.code}.\nينتهي الرمز خلال 10 دقائق. The code expires in 10 minutes.`,
+    }).catch(() => false);
+    if (!delivered) {
       await db.delete(trialChallenges).where(and(eq(trialChallenges.user_id, userId), eq(trialChallenges.nonce, result.nonce)));
       return NextResponse.json({ detail: "Unable to send the verification code." }, { status: 503 });
     }

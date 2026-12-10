@@ -1,3 +1,4 @@
+import { verifiedExplorerEnabled } from "@/lib/contact-mail";
 import { SubscriptionPage } from "@/components/subscription-page";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,6 @@ export default async function Page({ params, searchParams }: Props) {
     return <SubscriptionPage locale={route.locale === "en" || query.lang === "en" ? "en" : "ar"}
         checkoutEnabled={Boolean(process.env.MOYASAR_SECRET_KEY?.trim())}
         testMode={process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_") ?? false}
-        trialEnabled={process.env.AGD_VERIFIED_TRIAL_ENABLED === "true" && Boolean(process.env.AUTH_SECRET && process.env.RESEND_API_KEY && process.env.CONTACT_FROM_EMAIL)}
+        trialEnabled={verifiedExplorerEnabled()}
         selectedPlan={query.plan} payment={query.payment} />;
 }

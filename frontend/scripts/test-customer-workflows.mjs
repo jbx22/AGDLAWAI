@@ -15,10 +15,21 @@ const password = randomBytes(18).toString("hex");
 let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
 let priorToolActivity = false;
 const receivedWorkflowPrompts = new Set();
+const deliveredCodes = new Map();
 const localModel = createServer(async(req,res) => {
     const chunks = [];
     for await(const chunk of req) chunks.push(chunk);
     const data = JSON.parse(Buffer.concat(chunks).toString());
+    if (req.url === "/emails") {
+        assert.equal(req.headers.authorization, "Bearer fixture-mail");
+        const email = Array.isArray(data.to) ? data.to[0] : data.to;
+        assert.ok(email.endsWith("@example.invalid"));
+        const code = /Your verification code is (\d{6})/.exec(data.text)?.[1];
+        assert.ok(code);
+        deliveredCodes.set(email, code);
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ id: randomUUID() }));
+    }
     assert.equal(req.url,"/v1/chat/completions");
     assert.equal(data.model,"ci-model");
     providerCalls++;
@@ -59,6 +70,8 @@ await new Promise(resolve=>localModel.listen(0,"127.0.0.1",resolve));
 const google = await startGoogleFixture(origin);
 const server = spawn(process.execPath,["--import","./scripts/fixtures/google-discovery.mjs","--import","./scripts/fixtures/moyasar.mjs",".next/standalone/server.js"],{stdio:"inherit",env:{
     ...process.env,MOYASAR_SECRET_KEY:"fixture-only",NEXT_PUBLIC_APP_URL:origin,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
+    AGD_VERIFIED_TRIAL_ENABLED:"true", AGD_SMTP_HOST:"", CONTACT_FROM_EMAIL:"verify@example.invalid",
+    RESEND_API_KEY:"fixture-mail", RESEND_BASE_URL:"http://127.0.0.1:"+localModel.address().port,
     AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
     AUTH_GOOGLE_ID:google.clientId,AUTH_GOOGLE_SECRET:google.clientSecret,AGD_TEST_GOOGLE_ORIGIN:google.origin,
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
@@ -101,11 +114,26 @@ try {
     const revision=await owner.request("/api/clause-review",json("POST",clause));
     assert.equal(revision.status,200);assert.equal((await revision.json()).suggestion,"Synthetic proposed clause.");
     assert.equal(providerCalls,1);
-    const explorer = await signIn();
+    const explorer = await signIn("Free");
+    const trial = (action, code) => explorer.request("/api/billing/trial", json("POST", { action, code }));
+    assert.equal((await explorer.request("/api/clause-review", json("POST", clause))).status, 402);
+    assert.equal((await trial("send")).status, 200);
+    assert.equal((await trial("send")).status, 429);
+    assert.equal((await trial("verify", "000000")).status, 400);
+    const activation = await trial("verify", deliveredCodes.get(explorer.email));
+    assert.equal(activation.status, 200);
+    assert.equal((await activation.json()).tier, "Explorer");
+    assert.equal((await trial("verify", deliveredCodes.get(explorer.email))).status, 409);
     for (const expected of [200, 200, 402]) {
         const response = await explorer.request("/api/clause-review", json("POST", clause));
         assert.equal(response.status, expected, "Explorer monthly limit");
     }
+    const available = async () => (await (await explorer.request("/api/user/profile")).json()).creditsRemaining;
+    assert.equal(await available(), 0);
+    await sql`update user_profiles set credits_reset_date = now() - interval '1 day' where user_id = ${explorer.user.id}`;
+    assert.equal(await available(), 2);
+    assert.equal((await explorer.request("/api/clause-review", json("POST", clause))).status, 200);
+    assert.equal(await available(), 1);
     const [usage]=await sql`select message_credits_used from user_profiles where user_id=${owner.user.id}`;assert.equal(usage.message_credits_used,1);
     assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,provider:"openrouter",model:"vendor/model"}))).status,402);
     assert.equal((await owner.request("/api/user/api-keys/openrouter",json("PUT",{apiKey:"synthetic-test-only"}))).status,200);
