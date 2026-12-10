@@ -23,28 +23,35 @@ function basicAuth(secretKey: string): string {
 
 export async function POST(req: NextRequest) {
     const secretKey = process.env.MOYASAR_SECRET_KEY?.trim();
-    if (!secretKey) {
-        return NextResponse.redirect(new URL("/subscription?payment=moyasar_not_configured", req.url), 303);
-    }
-
     const form = await req.formData();
     const planId = String(form.get("plan") ?? "");
     const plan = getBillingPlan(planId);
     const locale = String(form.get("locale") ?? "ar") === "en" ? "en" : "ar";
-    if (!plan || plan.id !== planId || plan.amountHalalas <= 0) {
-        return NextResponse.redirect(new URL("/subscription?payment=invalid_plan", req.url), 303);
-    }
+    const baseUrl = appUrl(req);
+    const prefix = locale === "en" ? "/en" : "";
+    const subscription = new URL(prefix + "/subscription", baseUrl);
+    if (plan?.id === planId) subscription.searchParams.set("plan", planId);
+    const returnWith = (payment: string) => {
+        const url = new URL(subscription);
+        url.searchParams.set("payment", payment);
+        return NextResponse.redirect(url, 303);
+    };
+    if (!plan || plan.id !== planId || plan.amountHalalas <= 0) return returnWith("invalid_plan");
+    if (!secretKey) return returnWith("moyasar_not_configured");
 
     const auth = await optionalAuth();
     if (!auth) {
-        return NextResponse.redirect(new URL("/login?callbackUrl=/subscription", req.url), 303);
+        const login = new URL(prefix + "/login", baseUrl);
+        login.searchParams.set("callbackUrl", subscription.pathname + subscription.search);
+        return NextResponse.redirect(login, 303);
     }
-
-    const baseUrl = appUrl(req);
     const description = locale === "en" ? plan.descriptionEn : plan.descriptionAr;
 
+    const success = new URL(subscription);
+    success.searchParams.set("payment", secretKey.startsWith("sk_test_") ? "test_return" : "pending");
     const response = await fetch(MOYASAR_INVOICES_URL, {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
             Authorization: basicAuth(secretKey),
             "Content-Type": "application/json",
@@ -54,8 +61,8 @@ export async function POST(req: NextRequest) {
             currency: "SAR",
             description,
             callback_url: `${baseUrl}/api/billing/moyasar/callback`,
-            success_url: `${baseUrl}/subscription?payment=pending&plan=${plan.id}`,
-            back_url: `${baseUrl}/subscription`,
+            success_url: success.href,
+            back_url: subscription.href,
             metadata: {
                 plan_id: plan.id,
                 tier: plan.tier,
@@ -64,17 +71,9 @@ export async function POST(req: NextRequest) {
                 ...(plan.id === "founder_pro" ? { monthly_ai_limit: "500" } : {}),
             },
         }),
-    });
-
-    if (!response.ok) {
-        const errorUrl = new URL("/subscription?payment=moyasar_error", req.url);
-        return NextResponse.redirect(errorUrl, 303);
-    }
-
-    const invoice = (await response.json()) as MoyasarInvoice;
-    if (!invoice.url) {
-        return NextResponse.redirect(new URL("/subscription?payment=moyasar_error", req.url), 303);
-    }
-
+    }).catch(() => null);
+    if (!response?.ok) return returnWith("moyasar_error");
+    const invoice: MoyasarInvoice | null = await response.json().catch(() => null);
+    if (!invoice?.url) return returnWith("moyasar_error");
     return NextResponse.redirect(invoice.url, 303);
 }

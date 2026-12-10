@@ -5,6 +5,7 @@ interface SiteLogoProps {
     className?: string;
     animate?: boolean;
     asLink?: boolean;
+    href?: string;
 }
 
 export function SiteLogo({
@@ -12,6 +13,7 @@ export function SiteLogo({
     className = "",
     animate = false,
     asLink = false,
+    href = "/",
 }: SiteLogoProps) {
     const markSize =
         size === "sm" ? 38 : size === "md" ? 54 : size === "lg" ? 76 : 104;
@@ -33,11 +35,11 @@ export function SiteLogo({
                 />
             </div>
             <div className={`flex flex-col ${animate ? "sidebar-fade-in" : ""}`}>
-                <h1 className={`font-bold tracking-tight leading-none ${titleSize}`}>
-                    <span className="text-[#1a1a2e]">AGD</span>
-                    <span className="text-[#c9a84c]"> LAW AI</span>
-                </h1>
-                <span className={`text-[#c9a84c] font-medium tracking-wider ${arabicSize}`}>
+                <span dir="ltr" className={`font-bold tracking-tight leading-none ${titleSize}`}>
+                    <span className="text-[#173f35]">AGD</span>
+                    <span className="text-[#746039]"> LAW AI</span>
+                </span>
+                <span className={`text-[#746039] font-medium tracking-wider ${arabicSize}`}>
                     الذكاء القانوني للعقود
                 </span>
             </div>
@@ -46,7 +48,7 @@ export function SiteLogo({
 
     if (asLink) {
         return (
-            <Link href="/" className="cursor-pointer transition-opacity hover:opacity-80">
+            <Link href={href} className="cursor-pointer transition-opacity hover:opacity-80">
                 {logo}
             </Link>
         );

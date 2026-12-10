@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle, Send } from "lucide-react";
 import { SiteLogo } from "@/components/site-logo";
@@ -37,6 +37,8 @@ const content = {
             "مراجعة مخاطر",
             "أتمتة سير عمل قانوني",
             "استفسار مؤسسي",
+            "الفوترة والفواتير",
+            "الخصوصية",
             "أخرى",
         ],
     },
@@ -69,6 +71,8 @@ const content = {
             "Risk review",
             "Legal workflow automation",
             "Enterprise inquiry",
+            "Billing and invoices",
+            "Privacy",
             "Other",
         ],
     },
@@ -79,6 +83,13 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const [topic, setTopic] = useState(t.topics[0]);
+    useEffect(() => {
+        const requested = new URLSearchParams(window.location.search).get("topic");
+        const index = requested === "billing" ? 5 : requested === "privacy" ? 6 : requested === "enterprise" ? 4 : 0;
+        setTopic(t.topics[index]);
+    }, [t]);
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -110,21 +121,21 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
     }
 
     return (
-        <main className="min-h-screen bg-[#f7f5ef] text-[#151827]" dir={t.dir as string}>
-            <header className="border-b border-[#ded6c3] bg-[#fdfcf8]/95">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 md:px-8">
-                    <SiteLogo asLink size="md" />
-                    <div className="flex items-center gap-2">
+        <main className="public-page min-h-screen bg-[#f6f7f0] text-[#173e33]" dir={t.dir as string}>
+            <header className="border-b border-[#d3dfd2] bg-[#fbfaf5]/95">
+                <div className="public-bar mx-auto max-w-6xl flex-wrap">
+                    <SiteLogo asLink size="sm" href={t.homeHref} />
+                    <div className="ms-auto flex flex-wrap items-center gap-2">
                         <Link
                             href={t.switchHref as string}
-                            className="inline-flex items-center gap-2 rounded-md border border-[#d8cfbd] bg-white px-3 py-2 text-sm font-semibold text-[#1a1a2e] transition hover:bg-[#f6f1e6]"
+                            className="inline-flex items-center gap-2 rounded-md border border-[#c1d2c2] bg-white px-3 py-2 text-sm font-semibold text-[#224d3e] transition hover:bg-[#e8f0e6]"
                         >
-                            <span aria-hidden="true">{t.switchFlag as string}</span>
+
                             <span>{t.switchLabel as string}</span>
                         </Link>
                         <Link
                             href={t.homeHref as string}
-                            className="inline-flex items-center rounded-md bg-[#1a1a2e] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2b2d4d]"
+                            className="inline-flex items-center rounded-md bg-[#224d3e] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#173a2f]"
                         >
                             {t.back as string}
                         </Link>
@@ -132,24 +143,25 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                 </div>
             </header>
 
-            <section className="mx-auto grid max-w-6xl gap-8 px-5 py-12 md:grid-cols-[0.85fr_1.15fr] md:px-8 md:py-16">
+            <section className="inquiry-layout mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 py-12 md:grid-cols-[0.85fr_1.15fr] md:px-8 md:py-16">
                 <div>
-                    <p className="text-sm font-bold text-[#8d7330]">AGD LAW AI</p>
-                    <h1 className="mt-3 text-4xl font-extrabold text-[#151827] md:text-5xl">
+                    <p className="text-sm font-bold text-[#476647]">AGD LAW AI</p>
+                    <h1 className="mt-3 text-4xl font-extrabold text-[#173e33] md:text-5xl">
                         {t.title as string}
                     </h1>
-                    <p className="mt-5 text-lg leading-9 text-[#55565c]">{t.intro as string}</p>
+                    <p className="mt-5 text-lg leading-9 text-[#485a51]">{t.intro as string}</p>
+                    <a className="mt-3 inline-flex min-h-11 items-center font-bold underline" href="mailto:contact@agdlawai.com" dir="ltr">contact@agdlawai.com</a>
                 </div>
 
-                <div className="rounded-md border border-[#ded6c3] bg-white p-6 shadow-sm md:p-8">
+                <div className="min-w-0 rounded-2xl border border-[#d3dfd2] bg-white p-4 shadow-sm sm:p-6 md:p-8">
                     {isSubmitted ? (
                         <div className="flex min-h-[420px] flex-col items-center justify-center text-center">
                             <CheckCircle className="h-14 w-14 text-[#2e7d63]" aria-hidden="true" />
                             <h2 className="mt-5 text-2xl font-extrabold">{t.successTitle as string}</h2>
-                            <p className="mt-3 max-w-md leading-8 text-[#55565c]">{t.successBody as string}</p>
+                            <p className="mt-3 max-w-md leading-8 text-[#485a51]">{t.successBody as string}</p>
                             <Link
                                 href={t.homeHref as string}
-                                className="mt-7 inline-flex rounded-md bg-[#1a1a2e] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2b2d4d]"
+                                className="mt-7 inline-flex rounded-md bg-[#224d3e] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#173a2f]"
                             >
                                 {t.back as string}
                             </Link>
@@ -162,7 +174,7 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                                     <input
                                         name="name"
                                         required
-                                        className="rounded-md border border-[#cfc7b6] px-4 py-3 text-base outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                        className="rounded-md border border-[#a9bbaf] px-4 py-3 text-base outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                     />
                                 </label>
                                 <label className="grid gap-2 text-sm font-semibold text-[#343640]">
@@ -171,7 +183,7 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                                         name="email"
                                         type="email"
                                         required
-                                        className="rounded-md border border-[#cfc7b6] px-4 py-3 text-base outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                        className="rounded-md border border-[#a9bbaf] px-4 py-3 text-base outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                     />
                                 </label>
                             </div>
@@ -182,14 +194,14 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                                     <input
                                         name="phone"
                                         type="tel"
-                                        className="rounded-md border border-[#cfc7b6] px-4 py-3 text-base outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                        className="rounded-md border border-[#a9bbaf] px-4 py-3 text-base outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                     />
                                 </label>
                                 <label className="grid gap-2 text-sm font-semibold text-[#343640]">
                                     {t.country as string}
                                     <input
                                         name="country"
-                                        className="rounded-md border border-[#cfc7b6] px-4 py-3 text-base outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                        className="rounded-md border border-[#a9bbaf] px-4 py-3 text-base outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                     />
                                 </label>
                             </div>
@@ -198,8 +210,10 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                                 {t.topic as string}
                                 <select
                                     name="topic"
+                                    value={topic}
+                                    onChange={event => setTopic(event.target.value)}
                                     required
-                                    className="rounded-md border border-[#cfc7b6] bg-white px-4 py-3 text-base outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                    className="rounded-md border border-[#a9bbaf] bg-white px-4 py-3 text-base outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                 >
                                     {(t.topics as string[]).map((topic) => (
                                         <option key={topic} value={topic}>
@@ -213,15 +227,16 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                                 {t.message as string}
                                 <textarea
                                     name="message"
+                                    maxLength={12000}
                                     rows={7}
                                     required
                                     placeholder={t.placeholder as string}
-                                    className="resize-none rounded-md border border-[#cfc7b6] px-4 py-3 text-base leading-8 outline-none transition focus:border-[#c9a84c] focus:ring-2 focus:ring-[#eadb9c]"
+                                    className="resize-none rounded-md border border-[#a9bbaf] px-4 py-3 text-base leading-8 outline-none transition focus:border-[#bfdaba] focus:ring-2 focus:ring-[#c6dec7]"
                                 />
                             </label>
 
                             {error && (
-                                <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
                                     {error}
                                 </div>
                             )}
@@ -229,7 +244,7 @@ export function ContactPage({ locale = "ar" }: { locale?: Locale }) {
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#c9a84c] px-5 py-3 text-sm font-bold text-[#151827] transition hover:bg-[#d9ba65] disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#bfdaba] px-5 py-3 text-sm font-bold text-[#173e33] transition hover:bg-[#a9cea8] disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {isSubmitting ? (
                                     <span>{t.sending as string}</span>

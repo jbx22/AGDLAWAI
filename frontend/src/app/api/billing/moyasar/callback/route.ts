@@ -54,6 +54,9 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         return false;
     }
 
+    // Sandbox payments never grant production access or appear in paid invoice history.
+    if (process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_")) return true;
+
     return db.transaction(async (tx) => {
         // Serialize callbacks for a user, including concurrent GET/POST retries.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + userId}))`);
@@ -96,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     const verified = await fetchVerifiedInvoice(payload.id);
     if (!verified) {
-        return NextResponse.json({ ok: false, detail: "Payment verification unavailable" }, { status: 202 });
+        return NextResponse.json({ ok: false, detail: "Payment verification unavailable" }, { status: 503 });
     }
 
     const applied = await applyPaidSubscription(verified);
@@ -107,5 +110,5 @@ export async function GET(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("id") ?? undefined;
     const verified = id ? await fetchVerifiedInvoice(id) : null;
     const applied = verified ? await applyPaidSubscription(verified) : false;
-    return NextResponse.redirect(new URL(`/subscription?payment=${applied ? "success" : "pending"}`, req.url), 303);
+    return NextResponse.redirect(new URL(`/subscription?payment=${applied && process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_") ? "test_return" : applied ? "success" : "pending"}`, req.url), 303);
 }

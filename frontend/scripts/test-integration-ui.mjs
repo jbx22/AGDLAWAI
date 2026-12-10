@@ -45,6 +45,26 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql) {
             assert.equal(style.direction, direction);
             assert.ok(["start", side].includes(style.textAlign), `Unexpected headline alignment at ${path}`);
         }
+        await page.getByRole("button", {name:"Menu",exact:true}).tap();
+        await page.getByRole("link", {name:"Pricing",exact:true}).tap();
+        assert.equal(new URL(page.url()).hash, "#pricing");
+        await page.locator("#pricing article").last().getByRole("link").tap();
+        await page.waitForURL("**/en/contact?topic=enterprise");
+        await page.waitForFunction(() => document.querySelector("select")?.value === "Enterprise inquiry");
+        for (const prefix of ["", "/en"]) {
+            for (const route of ["/signup","/login","/terms","/privacy","/subscription","/contact"]) {
+                const response = await page.goto(origin + prefix + route);
+                assert.equal(response.status(),200);
+                assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route + " overflow");
+            }
+        }
+        await page.goto(origin + "/projects");
+        const openSidebar = page.getByRole("button", {name:"Open sidebar",exact:true});
+        await openSidebar.tap();
+        await page.locator("#workspace-sidebar").getByRole("link", {name:"Subscription",exact:true}).tap();
+        await page.waitForURL("**/subscription");
+        await page.getByRole("button",{name:"تحديث",exact:true}).tap();
+        await page.getByText("لا توجد فواتير مدفوعة لهذا الحساب.").waitFor();
         await page.goto(origin + "/support");
         await page.getByRole("heading", {name: "الدعم", exact: true}).waitFor();
         await page.getByRole("button", {name: /بلاغ عن مشكلة/}).click();

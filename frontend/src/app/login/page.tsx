@@ -73,14 +73,14 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-dvh bg-white flex items-start justify-center px-6 pt-32 md:pt-40 pb-10 relative" dir={dir} lang={locale}>
+        <div className="account-entry min-h-dvh flex items-start justify-center px-4 pt-24 md:pt-32 pb-10 relative" dir={dir} lang={locale}>
             <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
-                <SiteLogo size="md" className="md:text-4xl" asLink />
+                <SiteLogo size="md" className="md:text-4xl" asLink href={locale === "en" ? "/en" : "/"} />
             </div>
             <div className="w-full max-w-md">
-                <div className="bg-white border border-gray-200 rounded-2xl p-8 mb-4">
-                    <div className="flex justify-between items-center gap-4 mb-6">
-                        <h2 className="text-2xl font-serif text-start">{t.title}</h2>
+                <div className="bg-white border border-gray-200 rounded-2xl p-5 sm:p-8 mb-4 shadow-sm">
+                    <div className="flex justify-between flex-wrap items-center gap-2 mb-6">
+                        <h1 className="text-2xl font-bold text-start">{t.title}</h1>
                         <div className="bg-gray-100 p-1 rounded-md flex text-xs font-medium">
                             <span className="text-gray-600 px-3 py-1 bg-white rounded-sm shadow-sm">
                                 {t.active}
@@ -128,7 +128,7 @@ export default function LoginPage() {
 
                         {error && <div role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded">{error}</div>}
 
-                        <Button type="submit" disabled={loading} className="w-full mt-5 bg-black hover:bg-gray-900 text-white">
+                        <Button type="submit" disabled={loading} className="w-full mt-5 bg-primary hover:bg-primary/90 text-white">
                             {loading ? t.loading : t.submit}
                         </Button>
                     </form>

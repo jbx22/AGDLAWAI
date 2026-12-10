@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { deliverInquiry } from "@/lib/contact-mail";
 
 type ContactPayload = {
     name?: string;
@@ -18,18 +18,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const resendKey = process.env.RESEND_API_KEY;
-    const to = process.env.CONTACT_TO_EMAIL;
-    const from = process.env.CONTACT_FROM_EMAIL ?? "AGD LAW AI <onboarding@resend.dev>";
-
-    if (!resendKey || !to) {
-        return NextResponse.json({ error: "Contact delivery is not configured" }, { status: 503 });
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(payload.email) || payload.message.length > 12000) {
+        return NextResponse.json({ error: "Invalid inquiry" }, { status: 400 });
     }
     try {
-        const resend = new Resend(resendKey);
-        const { error } = await resend.emails.send({
-            from,
-            to,
+        const sent = await deliverInquiry({
             subject: `AGD contact request: ${payload.topic}`,
             replyTo: payload.email,
             text: [
@@ -43,7 +36,7 @@ export async function POST(request: Request) {
                 payload.message,
             ].join("\n"),
         });
-        if (error) return NextResponse.json({ error: "Contact delivery failed" }, { status: 502 });
+        if (!sent) return NextResponse.json({ error: "Contact delivery failed" }, { status: 502 });
     } catch {
         return NextResponse.json({ error: "Contact delivery failed" }, { status: 502 });
     }
