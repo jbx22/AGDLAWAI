@@ -29,6 +29,7 @@ import {
     isModelAvailable,
     type ModelProvider,
 } from "@/app/lib/modelAvailability";
+import { REVIEW_COMMAND } from "@/lib/delegatedReview";
 import type { MikeDocument, MikeMessage } from "../shared/types";
 
 export interface ChatInputHandle {
@@ -62,6 +63,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     }: Props,
     ref,
 ) {
+    const [reviewTeam, setReviewTeam] = useState(false);
     const [value, setValue] = useState("");
     const [attachedDocs, setAttachedDocs] = useState<MikeDocument[]>([]);
     const [selectedWorkflow, setSelectedWorkflow] = useState<{
@@ -137,9 +139,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
         const wf = selectedWorkflow;
         setSelectedWorkflow(null);
 
+        setReviewTeam(false);
         onSubmit?.({
             role: "user",
-            content: query,
+            content: reviewTeam ? REVIEW_COMMAND + query : query,
             files: files.length > 0 ? files : undefined,
             workflow: wf ?? undefined,
             model,
@@ -234,6 +237,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
                             className="w-full resize-none text-sm overflow-hidden border-0 text-base p-0 bg-transparent outline-none placeholder:text-gray-400 leading-6 max-h-48"
                         />
                     </div>
+
+                    {(projectName || attachedDocs.length > 0) && <label dir="rtl" className="flex min-h-11 items-center gap-2 px-4 text-xs">
+                        <input type="checkbox" checked={reviewTeam} onChange={e => setReviewTeam(e.target.checked)} />
+                        تفويض مراجعين للمستندات المرفقة (حتى طلبين إضافيين)
+                    </label>}
 
                     {/* Controls */}
                     <div className="flex items-center justify-between md:p-2.5 p-2">

@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agdlawai",
+  "main": "cloudflare/coolify-origin.mjs",
+  "compatibility_date": "2026-06-13",
+  "keep_vars": true,
+  "routes": [{ "pattern": "agdlawai.com", "custom_domain": true }]
+}

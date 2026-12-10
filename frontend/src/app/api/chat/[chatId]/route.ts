@@ -39,7 +39,10 @@ export async function GET(
       .where(eq(chatMessages.chat_id, chatId))
       .orderBy(chatMessages.created_at);
 
-    return NextResponse.json({ chat: chat[0], messages: msgs });
+    const last = msgs.at(-1);
+    const generation = last?.generation_state === "running" && last.generation_updated_at &&
+      last.generation_updated_at.getTime() < Date.now() - 180000 ? "interrupted" : last?.generation_state;
+    return NextResponse.json({chat:chat[0],messages:msgs,generation},{headers:{"Cache-Control":"private, no-store"}});
   } catch (err: any) {
     const response = errorToResponse(err);
     if (response) return response;
@@ -57,8 +60,10 @@ export async function DELETE(
     const { userId } = await requireAuth();
     const { chatId } = await params;
 
-    await db.delete(chatMessages).where(eq(chatMessages.chat_id, chatId));
-    await db.delete(chats).where(and(eq(chats.id, chatId), eq(chats.user_id, userId)));
+    // The owner-qualified parent delete cascades atomically to its messages.
+    const removed = await db.delete(chats)
+      .where(and(eq(chats.id, chatId), eq(chats.user_id, userId))).returning({id:chats.id});
+    if (!removed.length) return NextResponse.json({detail:"Chat not found"}, {status:404});
 
     return NextResponse.json({ ok: true });
   } catch (err: any) {

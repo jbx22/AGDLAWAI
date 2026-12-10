@@ -1,3 +1,7 @@
+import { completedClause, ollamaEndpoint } from "../clauseReview";
+import { providerForModel } from "./models";
+import { readChatCompletionEvents } from "./completionStream";
+import type { UserApiKeys } from "./types";
 import { recordProviderUsage } from "./usage";
 import type {
     LlmMessage,
@@ -42,7 +46,7 @@ type DeepSeekUsage = {
 };
 
 function trackUsage(model: string, key: string | null | undefined, usage: DeepSeekUsage) {
-    recordProviderUsage("deepseek", model, key, {
+    recordProviderUsage(providerForModel(model), model, key, {
         input: usage.prompt_tokens,
         output: usage.completion_tokens,
         cached: usage.prompt_cache_hit_tokens,
@@ -51,8 +55,10 @@ function trackUsage(model: string, key: string | null | undefined, usage: DeepSe
 }
 
 type ChatStreamEvent = {
+    error?: unknown;
     usage?: DeepSeekUsage | null;
     choices?: {
+        finish_reason?: string | null;
         delta?: {
             content?: string | null;
             reasoning_content?: string | null;
@@ -64,6 +70,7 @@ type ChatStreamEvent = {
 type ChatCompletionResponse = {
     usage?: DeepSeekUsage;
     choices?: {
+        finish_reason?: string;
         message?: {
             content?: string | null;
             reasoning_content?: string | null;
@@ -71,14 +78,20 @@ type ChatCompletionResponse = {
     }[];
 };
 
-function apiKey(override?: string | null): string {
-    const key = override?.trim() || process.env.DEEPSEEK_API_KEY?.trim() || "";
-    if (!key) {
-        throw new Error(
-            "DeepSeek API key is not configured. Set DEEPSEEK_API_KEY or add a user DeepSeek key.",
-        );
+function connection(model: string, keys?: UserApiKeys) {
+    if (model === "openrouter/auto") {
+        if (!keys?.openrouter?.trim()) throw Error("Personal OpenRouter key required");
+        return {url:"https://openrouter.ai/api/v1/chat/completions",key:keys.openrouter,model};
     }
-    return key;
+    if (model === "ollama-local") {
+        const url = ollamaEndpoint(process.env.AGD_OLLAMA_URL);
+        const localModel = process.env.AGD_OLLAMA_MODEL?.trim();
+        if (!url || !localModel) throw Error("Local model unavailable");
+        return {url,key:"",model:localModel};
+    }
+    const key = keys?.deepseek?.trim() || process.env.DEEPSEEK_API_KEY?.trim();
+    if (!key) throw Error("DeepSeek key required");
+    return {url:DEEPSEEK_CHAT_URL,key,model};
 }
 
 function toMessages(systemPrompt: string, messages: LlmMessage[]): ChatCompletionMessage[] {
@@ -88,31 +101,6 @@ function toMessages(systemPrompt: string, messages: LlmMessage[]): ChatCompletio
         out.push({ role: message.role, content: message.content });
     }
     return out;
-}
-
-function extractSseJson(buffer: string): { events: unknown[]; rest: string } {
-    const events: unknown[] = [];
-    const chunks = buffer.split(/\n\n/);
-    const rest = chunks.pop() ?? "";
-
-    for (const chunk of chunks) {
-        const dataLines = chunk
-            .split("\n")
-            .map((line) => line.trim())
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trim());
-
-        for (const data of dataLines) {
-            if (!data || data === "[DONE]") continue;
-            try {
-                events.push(JSON.parse(data));
-            } catch {
-                // Leave malformed partial events buffered for the next read.
-            }
-        }
-    }
-
-    return { events, rest };
 }
 
 function parseToolCall(call: ChatToolCall): NormalizedToolCall {
@@ -172,29 +160,29 @@ async function createChatCompletion(params: {
     stream?: boolean;
     maxTokens?: number;
     enableThinking?: boolean;
-    apiKey: string;
+    connection: ReturnType<typeof connection>;
 }): Promise<Response> {
-    const response = await fetch(DEEPSEEK_CHAT_URL, {
+    const response = await fetch(params.connection.url, {
+        redirect: "error", signal: AbortSignal.timeout(120000),
         method: "POST",
         headers: {
-            Authorization: `Bearer ${params.apiKey}`,
+            ...(params.connection.key ? {Authorization:"Bearer " + params.connection.key} : {}),
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
-            model: params.model,
+            model: params.connection.model,
             messages: params.messages,
             tools: params.tools?.length ? params.tools : undefined,
             stream: params.stream,
             max_tokens: params.maxTokens ?? MAX_OUTPUT_TOKENS,
-            thinking: params.enableThinking ? { type: "enabled" } : undefined,
-            reasoning_effort: params.enableThinking ? "medium" : undefined,
+            thinking: params.connection.url === DEEPSEEK_CHAT_URL && params.enableThinking ? { type: "enabled" } : undefined,
+            reasoning_effort: params.connection.url === DEEPSEEK_CHAT_URL && params.enableThinking ? "medium" : undefined,
         }),
     });
 
     if (!response.ok) {
-        const text = await response.text().catch(() => "");
         const err = new Error(
-            `DeepSeek request failed (${response.status}): ${text || response.statusText}`,
+            `Model request failed (${response.status})`,
         );
         (err as { status?: number }).status = response.status;
         throw err;
@@ -216,10 +204,9 @@ export async function streamDeepSeek(
         enableThinking,
     } = params;
     const maxIter = params.maxIterations ?? 10;
-    const key = apiKey(apiKeys?.deepseek);
+    const upstream = connection(model,apiKeys);
     const messages = toMessages(systemPrompt, params.messages);
     let fullText = "";
-    const hasTools = tools.length > 0;
 
     for (let iter = 0; iter < maxIter; iter++) {
         const response = await createChatCompletion({
@@ -228,64 +215,49 @@ export async function streamDeepSeek(
             tools,
             stream: true,
             enableThinking: !!enableThinking,
-            apiKey: key,
+            connection: upstream,
         });
         if (!response.body) throw new Error("DeepSeek response had no body");
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         const accumulator = createToolAccumulator();
-        let buffer = "";
-        let pendingText = "";
+        let turnText = "";
         let sawReasoning = false;
 
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+        for await (const event of readChatCompletionEvents<ChatStreamEvent>(response.body)) {
+            if (event.usage) trackUsage(model, upstream.key, event.usage);
+            const choice = event.choices?.[0];
+            if (event.error || (choice?.finish_reason && !["stop", "tool_calls"].includes(choice.finish_reason))) {
+                throw new Error("Model stream was interrupted");
+            }
+            const delta = choice?.delta;
+            if (!delta) continue;
 
-            buffer += decoder.decode(value, { stream: true });
-            const extracted = extractSseJson(buffer);
-            buffer = extracted.rest;
+            if (typeof delta.reasoning_content === "string") {
+                sawReasoning = true;
+                callbacks.onReasoningDelta?.(delta.reasoning_content);
+            }
 
-            for (const event of extracted.events as ChatStreamEvent[]) {
-                if (event.usage) trackUsage(model, apiKeys?.deepseek, event.usage);
-                const delta = event.choices?.[0]?.delta;
-                if (!delta) continue;
+            if (typeof delta.content === "string") {
+                turnText += delta.content;
+                callbacks.onContentDelta?.(delta.content);
+            }
 
-                if (typeof delta.reasoning_content === "string") {
-                    sawReasoning = true;
-                    callbacks.onReasoningDelta?.(delta.reasoning_content);
-                }
-
-                if (typeof delta.content === "string") {
-                    if (hasTools) {
-                        pendingText += delta.content;
-                    } else {
-                        fullText += delta.content;
-                        callbacks.onContentDelta?.(delta.content);
-                    }
-                }
-
-                for (const toolDelta of delta.tool_calls ?? []) {
-                    accumulator.add(toolDelta, callbacks.onToolCallStart);
-                }
+            for (const toolDelta of delta.tool_calls ?? []) {
+                accumulator.add(toolDelta, callbacks.onToolCallStart);
             }
         }
 
         if (sawReasoning) callbacks.onReasoningBlockEnd?.();
 
+        fullText += turnText;
         const toolCalls = accumulator.list();
         if (!toolCalls.length || !runTools) {
-            if (pendingText) {
-                fullText += pendingText;
-                callbacks.onContentDelta?.(pendingText);
-            }
             break;
         }
 
         messages.push({
             role: "assistant",
-            content: pendingText || null,
+            content: turnText || null,
             tool_calls: toolCalls,
         });
         const results = await runTools(toolCalls.map(parseToolCall));
@@ -306,7 +278,8 @@ export async function completeDeepSeekText(params: {
     systemPrompt?: string;
     user: string;
     maxTokens?: number;
-    apiKeys?: { deepseek?: string | null };
+    apiKeys?: UserApiKeys;
+    requireComplete?: boolean;
 }): Promise<string> {
     const response = await createChatCompletion({
         model: params.model,
@@ -314,10 +287,11 @@ export async function completeDeepSeekText(params: {
             { role: "user", content: params.user },
         ]),
         maxTokens: params.maxTokens ?? 512,
-        apiKey: apiKey(params.apiKeys?.deepseek),
+        connection: connection(params.model,params.apiKeys),
     });
     const json = (await response.json()) as ChatCompletionResponse;
-    if (json.usage) trackUsage(params.model, params.apiKeys?.deepseek, json.usage);
+    if (json.usage) trackUsage(params.model, connection(params.model,params.apiKeys).key, json.usage);
+    if (params.requireComplete) return completedClause(json.choices?.[0]) ?? "";
     return json.choices?.[0]?.message?.content ?? "";
 }
 

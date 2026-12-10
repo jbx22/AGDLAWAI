@@ -2,7 +2,7 @@ import { MODELS, type ModelOption } from "../components/assistant/ModelToggle";
 import type { ApiKeyState } from "@/app/lib/mikeApi";
 import { getTierPolicy } from "@/lib/billing/plans";
 
-export type ModelProvider = "claude" | "gemini" | "openai" | "deepseek";
+export type ModelProvider = "claude" | "gemini" | "openai" | "deepseek" | "openrouter" | "ollama";
 
 export function getModelProvider(modelId: string): ModelProvider | null {
     const model = MODELS.find((m) => m.id === modelId);
@@ -28,7 +28,7 @@ export function isModelAllowedForTier(
 ): boolean {
     const provider = getModelProvider(modelId);
     const policy = getTierPolicy(tier);
-    if (provider === "deepseek") return policy.deepseek;
+    if (provider === "deepseek" || provider === "ollama") return policy.deepseek;
     if (provider === "openai") return policy.openai;
     return false;
 }
@@ -44,6 +44,8 @@ export function isProviderAvailable(
 }
 
 export function providerLabel(provider: ModelProvider): string {
+    if (provider === "ollama") return "Ollama";
+    if (provider === "openrouter") return "OpenRouter";
     if (provider === "deepseek") return "DeepSeek";
     if (provider === "claude") return "Anthropic (Claude)";
     if (provider === "openai") return "OpenAI";
@@ -53,6 +55,8 @@ export function providerLabel(provider: ModelProvider): string {
 export function modelGroupToProvider(
     group: ModelOption["group"],
 ): ModelProvider {
+    if (group === "OpenRouter") return "openrouter";
+    if (group === "Ollama") return "ollama";
     if (group === "DeepSeek") return "deepseek";
     if (group === "Anthropic") return "claude";
     if (group === "OpenAI") return "openai";

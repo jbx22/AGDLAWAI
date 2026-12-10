@@ -293,6 +293,7 @@ export interface MikeWorkflow {
 // API helpers
 
 export interface MikeChatDetailOut {
+  generation?: string | null;
   chat: MikeChat;
   messages: MikeMessage[];
 }

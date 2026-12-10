@@ -29,6 +29,7 @@ interface ServerMessage {
     created_at: string;
 }
 interface ServerChatDetailOut {
+    generation?: string | null;
     chat: MikeChat;
     messages: ServerMessage[];
 }
@@ -129,10 +130,10 @@ export async function updateUserProfile(payload: {
     });
 }
 
-export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek";
+export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek" | "openrouter";
 export type ApiKeySource = "user" | "env" | null;
 export type ApiKeyState = Record<
-    ApiKeyProvider,
+    ApiKeyProvider | "ollama",
     {
         configured: boolean;
         source: ApiKeySource;
@@ -140,6 +141,7 @@ export type ApiKeyState = Record<
 >;
 
 export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
+    ollama?: boolean;
     sources?: Partial<Record<ApiKeyProvider, ApiKeySource>>;
 };
 
@@ -469,7 +471,7 @@ export async function getChat(chatId: string): Promise<MikeChatDetailOut> {
             events,
         };
     });
-    return { chat: raw.chat, messages };
+    return { chat: raw.chat, messages, generation: raw.generation };
 }
 
 export async function renameChat(chatId: string, title: string): Promise<void> {
@@ -516,7 +518,7 @@ export async function streamChat(payload: {
             Accept: "text/event-stream",
             ...authHeaders,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, request_id: crypto.randomUUID() }),
         signal,
     });
 }
@@ -546,7 +548,7 @@ export async function streamProjectChat(payload: {
             Accept: "text/event-stream",
             ...authHeaders,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, request_id: crypto.randomUUID() }),
         signal,
     });
 }

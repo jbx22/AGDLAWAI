@@ -1,12 +1,14 @@
+import { ollamaEndpoint } from "./clauseReview";
 import crypto from "crypto";
 import { db } from "@/db";
 import { userApiKeys } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import type { UserApiKeys } from "./llm";
 
-export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek";
+export type ApiKeyProvider = "claude" | "gemini" | "openai" | "deepseek" | "openrouter";
 export type ApiKeySource = "user" | "env" | null;
 export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
+    ollama: boolean;
     sources: Record<ApiKeyProvider, ApiKeySource>;
 };
 
@@ -17,7 +19,7 @@ type EncryptedKeyRow = {
     auth_tag: string;
 };
 
-const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai", "claude", "gemini"];
+const PROVIDERS: ApiKeyProvider[] = ["deepseek", "openai", "claude", "gemini", "openrouter"];
 
 function envApiKey(provider: ApiKeyProvider): string | null {
     if (provider === "deepseek") {
@@ -93,7 +95,7 @@ export async function getUserApiKeyStatus(userId: string): Promise<ApiKeyStatus>
         sources[provider] = personal[provider] ? "user" : hasEnvApiKey(provider) ? "env" : null;
         configured[provider] = sources[provider] !== null;
     }
-    return { ...configured, sources };
+    return { ...configured, sources, ollama: Boolean(ollamaEndpoint(process.env.AGD_OLLAMA_URL) && process.env.AGD_OLLAMA_MODEL?.trim()) };
 }
 
 export async function getPersonalApiKeys(userId: string): Promise<UserApiKeys> {

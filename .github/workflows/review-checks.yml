@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ["review/**"]
+    branches: ["main", "review/**"]
 permissions:
   contents: read
 jobs:
@@ -42,6 +42,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: node --check public/sw.js
       - run: node --check public/word/taskpane.js
+      - run: node --check public/word/authorize.js
+      - run: node --check public/drive/import.js
       - name: Validate Word pilot manifest structure
         run: python3 scripts/check-word-manifest.py
       - run: node --experimental-strip-types --test test/*.test.mjs
@@ -49,4 +51,52 @@ jobs:
         env:
           AGD_TEST_DATABASE_URL: postgresql://agd_test:test-only-password@127.0.0.1:5432/agd_test?sslmode=disable
         run: node scripts/test-postgres-migrations.mjs
+      - name: Validate the Cloudflare origin worker bundle
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.origin.jsonc
       - run: npm run build
+      - name: Exercise authenticated customer routes on a disposable deployment
+        env:
+          DATABASE_URL: postgresql://agd_test:test-only-password@127.0.0.1:5432/agd_test?sslmode=disable
+        run: |
+          export AGD_UI_RUNNER="$RUNNER_TEMP/agd-ui"
+          npm install --prefix "$AGD_UI_RUNNER" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          node scripts/test-customer-workflows.mjs
+
+      - name: Restore a disposable PostgreSQL backup and verify legacy records
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" pg_dump -U agd_test -Fc agd_test > "$RUNNER_TEMP/agd-test.dump"
+          docker exec "$POSTGRES_CONTAINER" createdb -U agd_test agd_restore_test
+          docker exec -i "$POSTGRES_CONTAINER" pg_restore --exit-on-error -U agd_test -d agd_restore_test < "$RUNNER_TEMP/agd-test.dump"
+          count=$(docker exec "$POSTGRES_CONTAINER" psql -U agd_test -d agd_restore_test -Atc "select count(*) from chat_messages m join chats c on c.id=m.chat_id where c.user_id='legacy-fixture' and m.generation_state is null")
+          test "$count" = 1
+
+  production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: agd-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy through the configured AGD Coolify webhook
+        env:
+          AGD_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          AGD_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$AGD_WEBHOOK" ] || [ -z "$AGD_TOKEN" ]; then
+            echo "AGD Coolify webhook credentials unavailable. Checking for a Git-triggered deployment."
+          else
+            curl --proto '=https' --fail --silent --show-error --max-time 30 --output /dev/null --header "Authorization: Bearer $AGD_TOKEN" "$AGD_WEBHOOK"
+          fi
+      - name: Verify public Cloudflare route, deployed revision and PostgreSQL migration
+        env:
+          AGD_SMOKE_EMAIL: ${{ secrets.AGD_SMOKE_EMAIL }}
+          AGD_SMOKE_PASSWORD: ${{ secrets.AGD_SMOKE_PASSWORD }}
+        run: node frontend/scripts/verify-production.mjs

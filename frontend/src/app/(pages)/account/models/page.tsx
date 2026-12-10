@@ -22,6 +22,7 @@ import {
 } from "@/app/lib/modelAvailability";
 
 const API_KEY_FIELDS = [
+    { provider:"openrouter", label:"مفتاح OpenRouter", placeholder:"sk-or-…" },
     {
         provider: "deepseek",
         label: "DeepSeek API Key",

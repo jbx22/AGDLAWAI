@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAssistantChat } from "@/app/hooks/useAssistantChat";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
@@ -20,7 +20,7 @@ export default function AssistantChatPage() {
         useAssistantChat({ initialMessages, chatId: id });
 
     const hasAutoSent = useRef(false);
-    const hasLoaded = useRef(false);
+    const [generation, setGeneration] = useState<string | null>(null);
 
     useEffect(() => {
         setCurrentChatId(id);
@@ -31,18 +31,20 @@ export default function AssistantChatPage() {
             if (newChatMessages) setNewChatMessages(null);
             return;
         }
-        if (hasLoaded.current || messages.length > 0) return;
-        hasLoaded.current = true;
-
-        getChat(id)
-            .then(({ messages: loaded }) => {
-                if (loaded.length > 0) {
-                    setMessages(loaded);
-                } else {
-                    router.replace("/assistant");
-                }
-            })
-            .catch(() => router.replace("/assistant"));
+        let active = true;
+        let timeout: ReturnType<typeof setTimeout>;
+        async function restore() {
+            try {
+                const saved = await getChat(id);
+                if (!active) return;
+                setGeneration(saved.generation ?? null);
+                if (saved.messages.length) setMessages(saved.messages);
+                else { router.replace("/assistant"); return; }
+                if (saved.generation === "running") timeout = setTimeout(restore, 4000);
+            } catch { if (active) setGeneration("unavailable"); }
+        }
+        void restore();
+        return () => { active = false; clearTimeout(timeout); };
     }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
@@ -60,11 +62,15 @@ export default function AssistantChatPage() {
     }, [newChatMessages, messages.length, isResponseLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
+        <>
+        {generation === "interrupted" && <p dir="rtl" role="status" className="p-3 text-sm">توقّف الرد. احتفظنا بآخر جزء محفوظ. راجع أي تعديلات سابقة ثم اكتب طلب متابعة.</p>}
+        {generation === "running" && <p dir="rtl" role="status" className="p-3 text-sm">جارٍ استعادة الرد من المحادثة المحفوظة…</p>}
+        {generation === "unavailable" && <p dir="rtl" role="status" className="p-3 text-sm">تعذر تحميل المحادثة. حدّث الصفحة لإعادة المحاولة.</p>}
         <ChatView
             messages={messages}
             isResponseLoading={isResponseLoading}
-            handleChat={handleChat}
+            handleChat={message => { if (generation === "running") return Promise.resolve(null); setGeneration(null); return handleChat(message); }}
             cancel={cancel}
-        />
+        /></>
     );
 }

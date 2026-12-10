@@ -1,3 +1,4 @@
+import { REVIEW_COMMAND } from "./delegatedReview";
 import { saudiLegalContext } from "./legal/saudiSources";
 /**
  * Chat route helpers — PostgreSQL-backed.
@@ -6,7 +7,10 @@ import { saudiLegalContext } from "./legal/saudiSources";
  */
 
 import { NextResponse } from "next/server";
-import { serverQueries } from "@/db";
+import { db, serverQueries } from "@/db";
+import { chatMessages } from "@/db/schema";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { requireAuth, type AuthUser } from "@/app/api/auth-helpers";
 import {
   buildDocContext,
@@ -107,7 +111,7 @@ export async function getAccessibleChat(
     .maybeSingle();
 
   if (!chat) return null;
-  if (chat.user_id === authUser.userId) return chat;
+  if (!chat.project_id) return chat.user_id === authUser.userId ? chat : null;
   if (
     chat.project_id &&
     (await canAccessProject(chat.project_id, authUser))
@@ -238,28 +242,58 @@ export async function streamAssistantChat(
   }
 
   const apiKeys = await getPersonalApiKeys(authUser.userId);
-  const reservation = await reserveChatCredit(authUser.userId, model, apiKeys);
-  if (!reservation.ok) return NextResponse.json({ detail: reservation.detail }, { status: reservation.status });
-
-  if (!chatId) return NextResponse.json({ detail: "Chat could not be initialized" }, { status: 500 });
+  if (!chatId) return NextResponse.json({ detail:"Chat unavailable" },{status:500});
   const activeChatId = chatId;
-  const lastUser = [...messages]
-    .reverse()
-    .find((message) => message.role === "user");
-  if (lastUser) {
-    await serverQueries.from("chat_messages").insert({
-      chat_id: activeChatId,
-      role: "user",
-      content: lastUser.content,
-      files: lastUser.files ?? null,
-    });
-  }
-
+  const lastUser = [...messages].reverse().find(message => message.role === "user");
+  const requestId = body.request_id ?? randomUUID();
+  if (typeof requestId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId))
+    return NextResponse.json({ detail:"Invalid request ID" },{status:400});
+  const claim = await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"generation:"+activeChatId}))`);
+    await tx.update(chatMessages).set({generation_state:"interrupted"}).where(and(
+      eq(chatMessages.chat_id,activeChatId),eq(chatMessages.generation_state,"running"),
+      lt(chatMessages.generation_updated_at,new Date(Date.now()-180000))));
+    const existing = await tx.select({id:chatMessages.id}).from(chatMessages).where(and(
+      eq(chatMessages.chat_id,activeChatId),sql`(${chatMessages.generation_state} = 'running' or ${chatMessages.request_id} = ${requestId}::uuid)`)).limit(1);
+    if (existing.length) return {ok:false as const,status:409,detail:"This turn is already recorded or another turn is running."};
+    const reservation = await reserveChatCredit(authUser.userId,model,apiKeys,tx);
+    if (!reservation.ok) return reservation;
+    const [previousAssistant] = await tx.select({ content: chatMessages.content }).from(chatMessages)
+      .where(and(eq(chatMessages.chat_id, activeChatId), eq(chatMessages.role, "assistant")))
+      .orderBy(desc(chatMessages.created_at)).limit(1);
+    if (lastUser) await tx.insert(chatMessages).values({chat_id:activeChatId,role:"user",
+      content:lastUser.content,files:lastUser.files ?? null,created_at:sql`clock_timestamp()`});
+    const [row] = await tx.insert(chatMessages).values({chat_id:activeChatId,role:"assistant",content:[],
+      generation_state:"running",generation_updated_at:new Date(),request_id:requestId,created_at:sql`clock_timestamp()`}).returning({id:chatMessages.id});
+    return {ok:true as const,id:row.id,previousContent:previousAssistant?.content};
+  });
+  if (!claim.ok) return NextResponse.json({detail:claim.detail},{status:claim.status});
+  const lease = and(eq(chatMessages.id,claim.id),eq(chatMessages.generation_state,"running"));
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const write = (line: string) =>
-        controller.enqueue(encoder.encode(line));
+      let partial = "", saving = false, fenced = false;
+      const checkpoint = () => partial ? [{type:"content",text:partial}] : [];
+      const timer = setInterval(async () => {
+        if (saving) return;
+        saving = true;
+        try {
+          const rows = await db.update(chatMessages).set({content:checkpoint(),generation_updated_at:new Date()})
+            .where(lease).returning({id:chatMessages.id});
+          if (!rows.length) fenced = true;
+        } catch { /* Finalization rechecks the lease. */ }
+        finally { saving = false; }
+      },5000);
+      const emit = (line:string) => controller.enqueue(encoder.encode(line));
+      const write = (line:string) => {
+        if (fenced || req.signal.aborted) throw new Error("Generation interrupted");
+        if (line === "data: [DONE]\n\n") return;
+        if (line.startsWith("data: {")) {
+          const event = JSON.parse(line.slice(6));
+          if (event.type === "content_delta" && typeof event.text === "string") partial = (partial + event.text).slice(0,200000);
+        }
+        emit(line);
+      };
       try {
         write(
           `data: ${JSON.stringify({ type: "chat_id", chatId })}\n\n`
@@ -289,16 +323,12 @@ export async function streamAssistantChat(
             filename: info.filename,
           })
         );
-        const enrichedMessages = await enrichWithPriorEvents(
-          messages,
-          chatId,
-          serverQueries,
-          docIndex
-        );
+        const enrichedMessages = enrichWithPriorEvents(messages, claim.previousContent, docIndex);
         const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
 
         const { fullText, events, citations } = await runLLMStream({
           apiMessages,
+          allowDelegation: lastUser?.content?.startsWith(REVIEW_COMMAND) === true,
           docStore,
           docIndex,
           userId: authUser.userId,
@@ -312,13 +342,10 @@ export async function streamAssistantChat(
 
         const annotations = extractAnnotations(fullText, docIndex, events, citations);
 
-        // Save assistant response
-        await serverQueries.from("chat_messages").insert({
-          chat_id: chatId,
-          role: "assistant",
-          content: events.length ? events : null,
-          annotations: annotations.length ? annotations : null,
-        });
+        const saved = await db.update(chatMessages).set({content:events.length ? events : checkpoint(),
+          annotations:annotations.length ? annotations : null,generation_state:"completed",generation_updated_at:new Date()})
+          .where(lease).returning({id:chatMessages.id});
+        if (!saved.length) throw new Error("Generation interrupted");
 
         if (!chatTitle && lastUser?.content) {
           await serverQueries
@@ -326,17 +353,13 @@ export async function streamAssistantChat(
             .update({ title: lastUser.content.slice(0, 120) })
             .eq("id", activeChatId);
         }
-      } catch (err) {
-        console.error("POST /api/chat stream error:", err);
-        write(
-          `data: ${JSON.stringify({
-            type: "error",
-            message: "Stream error",
-          })}\n\n`
-        );
-        write("data: [DONE]\n\n");
+        emit("data: [DONE]\n\n");
+      } catch {
+        await db.update(chatMessages).set({content:checkpoint(),generation_state:"interrupted",generation_updated_at:new Date()}).where(lease);
+        try { emit('data: {"type":"error","message":"Generation interrupted"}\n\n'); } catch { /* Reader disconnected. */ }
       } finally {
-        controller.close();
+        clearInterval(timer);
+        try { controller.close(); } catch { /* Reader disconnected. */ }
       }
     },
   });

@@ -329,7 +329,8 @@ export function useAssistantChat({
 
             const apiMessages = newMessages.map((currentMessage) => ({
                 role: currentMessage.role,
-                content: currentMessage.content,
+                content: currentMessage.events?.filter(event => event.type === "content")
+                    .map(event => event.text).join("") || currentMessage.content,
                 files: currentMessage.files,
                 workflow: currentMessage.workflow,
             }));
@@ -383,10 +384,15 @@ export function useAssistantChat({
 
             const decoder = new TextDecoder();
             let buffer = "";
+            let receivedDone = false;
+            const interruption = "توقّف الرد قبل اكتماله. راجع الجزء المتاح ثم أرسل طلب متابعة.";
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) break;
+                if (done) {
+                    if (!receivedDone) throw new Error(interruption);
+                    break;
+                }
 
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split("\n");
@@ -397,11 +403,14 @@ export function useAssistantChat({
                     if (!trimmed || !trimmed.startsWith("data:")) continue;
 
                     const dataStr = trimmed.slice(5).trim();
-                    if (dataStr === "[DONE]") continue;
+                    if (dataStr === "[DONE]") {
+                        receivedDone = true;
+                        continue;
+                    }
 
                     try {
                         const data = JSON.parse(dataStr);
-
+                        if (data.type === "error") throw new Error(interruption);
                         if (data.type === "chat_id") {
                             streamedChatId = data.chatId;
                             setChatId(data.chatId);
@@ -796,11 +805,7 @@ export function useAssistantChat({
                             continue;
                         }
                     } catch (e) {
-                        console.warn(
-                            "[useAssistantChat] failed to parse SSE line:",
-                            trimmed,
-                            e,
-                        );
+                        throw new Error(interruption, { cause: e });
                     }
                 }
             }
@@ -890,7 +895,9 @@ export function useAssistantChat({
                     ];
                 });
             } else {
-                stopDrip();
+                clearStreamingPlaceholders();
+                finalizeStreamingContent();
+                finalizeStreamingReasoning();
                 const errorMessage =
                     error instanceof Error && error.message
                         ? error.message

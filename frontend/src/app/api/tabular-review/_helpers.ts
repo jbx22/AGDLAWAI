@@ -1,3 +1,4 @@
+import { ollamaEndpoint } from "@/lib/clauseReview";
 import { NextResponse } from "next/server";
 import { ensureReviewAccess, filterAccessibleDocumentIds } from "@/app/api/access";
 import { requireAuth } from "@/app/api/auth-helpers";
@@ -39,6 +40,7 @@ type ReviewRow = typeof tabularReviews.$inferSelect;
 
 function providerLabel(provider: ReturnType<typeof providerForModel>): string {
   if (provider === "claude") return "Anthropic";
+  if (provider === "openrouter") return "OpenRouter";
   if (provider === "openai") return "OpenAI";
   if (provider === "deepseek") return "DeepSeek";
   return "Gemini";
@@ -51,7 +53,9 @@ function providerEnvKey(provider: ReturnType<typeof providerForModel>): string {
 
 export function missingModelApiKey(model: string, apiKeys: UserApiKeys) {
   const provider = providerForModel(model);
-  if (apiKeys[provider]?.trim() || process.env[providerEnvKey(provider)]?.trim()) return null;
+  if (provider === "ollama") return ollamaEndpoint(process.env.AGD_OLLAMA_URL) && process.env.AGD_OLLAMA_MODEL?.trim()
+    ? null : {provider,model,detail:"The local model is unavailable."};
+  if (apiKeys[provider]?.trim() || (provider !== "openrouter" && process.env[providerEnvKey(provider)]?.trim())) return null;
   return {
     provider,
     model,

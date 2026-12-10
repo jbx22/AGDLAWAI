@@ -354,6 +354,9 @@ export const chatMessages = pgTable(
     role: text("role").notNull(),
     content: jsonb("content"),
     files: jsonb("files"),
+    generation_state: text("generation_state"),
+    generation_updated_at: timestamp("generation_updated_at", {withTimezone:true}),
+    request_id: uuid("request_id"),
     annotations: jsonb("annotations"),
     created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -522,3 +525,10 @@ export const contractReviewJobs = pgTable("contract_review_jobs", {
  error_code:text("error_code"), created_at:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
  updated_at:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
 },t=>[uniqueIndex("contract_review_jobs_request_idx").on(t.user_id,t.request_id),index("contract_review_jobs_queue_idx").on(t.status,t.created_at)]);
+
+export const wordSessions = pgTable("word_sessions",{
+  digest:text("digest").primaryKey(),
+  user_id:uuid("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
+  challenge:text("challenge"),
+  expires_at:timestamp("expires_at",{withTimezone:true}).notNull(),
+},table=>[index("word_sessions_expiry_idx").on(table.expires_at)]);

@@ -54,6 +54,7 @@ const UserProfileContext = createContext<UserProfileContextType | undefined>(
 );
 
 const API_KEY_PROVIDERS: ApiKeyProvider[] = [
+    "openrouter",
     "deepseek",
     "claude",
     "gemini",
@@ -62,6 +63,8 @@ const API_KEY_PROVIDERS: ApiKeyProvider[] = [
 
 function emptyApiKeys(): ApiKeyState {
     return {
+        ollama: { configured:false, source:null },
+        openrouter: { configured:false, source:null },
         deepseek: { configured: false, source: null },
         claude: { configured: false, source: null },
         gemini: { configured: false, source: null },
@@ -72,6 +75,7 @@ function emptyApiKeys(): ApiKeyState {
 function toProfile(data: ApiUserProfile): UserProfile {
     const { apiKeyStatus, ...profile } = data;
     const apiKeys = emptyApiKeys();
+    apiKeys.ollama = {configured:Boolean(apiKeyStatus.ollama),source:apiKeyStatus.ollama ? "env" : null};
     for (const provider of API_KEY_PROVIDERS) {
         apiKeys[provider] = {
             configured: !!apiKeyStatus[provider],

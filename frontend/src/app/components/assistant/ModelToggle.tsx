@@ -16,16 +16,18 @@ import type { ApiKeyState } from "@/app/lib/mikeApi";
 export interface ModelOption {
     id: string;
     label: string;
-    group: "DeepSeek" | "Anthropic" | "Google" | "OpenAI";
+    group: "DeepSeek" | "Anthropic" | "Google" | "OpenAI" | "OpenRouter" | "Ollama";
 }
 
 export const MODELS: ModelOption[] = [
+    { id:"openrouter/auto", label:"OpenRouter Auto · مفتاحك", group:"OpenRouter" },
+    { id:"ollama-local", label:"Ollama · الخادم الخاص", group:"Ollama" },
     { id: "deepseek-v4-flash", label: "DeepSeek V4 Flash", group: "DeepSeek" },
     { id: "gpt-5.6-luna", label: "OpenAI GPT-5.6 Luna", group: "OpenAI" },
     { id: "gpt-5.4-mini", label: "OpenAI GPT-5.4 Mini", group: "OpenAI" },
 ];
 
-export const DEFAULT_MODEL_ID = "gpt-5.6-luna";
+export const DEFAULT_MODEL_ID = "deepseek-v4-flash";
 
 export const ALLOWED_MODEL_IDS = new Set(MODELS.map((m) => m.id));
 
@@ -33,7 +35,7 @@ const GROUP_ORDER: ModelOption["group"][] = [
     "DeepSeek",
     "Anthropic",
     "Google",
-    "OpenAI",
+    "OpenAI", "OpenRouter", "Ollama",
 ];
 
 interface Props {
@@ -74,7 +76,7 @@ export function ModelToggle({ value, onChange, apiKeys, tier }: Props) {
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 z-50" side="top" align="start">
                 {GROUP_ORDER.map((group, gi) => {
-                    const items = MODELS.filter((m) => m.group === group);
+                    const items = MODELS.filter((m) => m.group === group && (group !== "Ollama" || apiKeys?.ollama?.configured));
                     if (items.length === 0) return null;
                     return (
                         <div key={group}>

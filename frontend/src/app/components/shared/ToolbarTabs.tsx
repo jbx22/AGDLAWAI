@@ -20,8 +20,8 @@ export function ToolbarTabs<T extends string>({
     actions,
 }: Props<T>) {
     return (
-        <div className="flex items-center h-10 px-4 border-b border-gray-200 md:px-10">
-            <div className="flex-1 flex items-center gap-5">
+        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-gray-200 px-4 py-1 md:px-10">
+            <div className="flex flex-auto flex-wrap items-center gap-x-5 gap-y-1">
                 {tabs.map((tab) => (
                     <button
                         key={tab.id}
@@ -37,7 +37,7 @@ export function ToolbarTabs<T extends string>({
                 ))}
             </div>
             {actions && (
-                <div className="flex items-center gap-2">{actions}</div>
+                <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>
             )}
         </div>
     );
