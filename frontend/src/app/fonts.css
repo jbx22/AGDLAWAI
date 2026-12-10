@@ -1,6 +1,8 @@
+@import "../../public/fonts/almarai.css";
+
 :root {
-  --font-arabic-sans: "Noto Sans Arabic Variable", Arial, sans-serif;
-  --font-eb-garamond: "EB Garamond Variable", Georgia, serif;
+  --font-arabic-sans: "Almarai", "Noto Sans Arabic Variable", Arial, sans-serif;
+  --font-eb-garamond: "Almarai", "EB Garamond Variable", Georgia, serif;
 }
 
 /* noto-sans-arabic-arabic-wght-normal */

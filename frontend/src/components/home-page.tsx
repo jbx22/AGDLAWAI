@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import {
     ArrowLeft,
     ArrowRight,
@@ -356,7 +356,6 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
     const t = content[locale];
     const Icon = locale === "ar" ? ArrowLeft : ArrowRight;
     const navTargets = ["#identity", "#how-it-works", "#mission", "#goals", "#pricing", localizedPath(locale, "/contact")];
-    const align = locale === "ar" ? "text-right" : "text-left";
 
     return (
         <main className="min-h-screen bg-[#f7f5ef] text-[#151827]" dir={t.dir as string}>
@@ -385,7 +384,7 @@ export function HomePage({ locale = "ar" }: { locale?: Locale }) {
 
             <section className="bg-[#fdfcf8]">
                 <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1.05fr_0.95fr] md:px-8 md:py-20">
-                    <div className={`flex flex-col justify-center ${align}`}>
+                    <div className="flex flex-col justify-center text-start">
                         <p className="mb-5 inline-flex w-fit items-center gap-2 rounded-md border border-[#d6c68f] bg-[#fbf4db] px-3 py-1 text-sm font-semibold text-[#7b6220]">
                             <Sparkles size={16} aria-hidden="true" />
                             {t.badge as string}
