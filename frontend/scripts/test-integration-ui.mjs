@@ -12,8 +12,10 @@ async function assertArabicFont(page, selector) {
         const {root} = await client.send("DOM.getDocument");
         const {nodeId} = await client.send("DOM.querySelector", {nodeId: root.nodeId, selector});
         const {fonts} = await client.send("CSS.getPlatformFontsForNode", {nodeId});
-        assert.ok(fonts.some(font => font.isCustomFont && font.familyName === "Almarai" && font.glyphCount > 0),
-            `Expected Almarai glyphs at ${new URL(page.url()).pathname} ${selector}`);
+        // Chromium reports static font names such as "Almarai Bold" on some platforms.
+        const almarai = /^Almarai(?:[ -](?:Light|Regular|Bold|ExtraBold))?$/i;
+        assert.ok(fonts.some(font => font.isCustomFont && almarai.test(font.familyName) && font.glyphCount > 0),
+            `Expected Almarai at ${new URL(page.url()).pathname} ${selector}, found ${fonts.map(f => f.familyName).join(", ")}`);
     } finally {
         await client.detach();
     }
@@ -41,6 +43,10 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
             assert.equal(style.direction, direction);
             assert.ok(["start", side].includes(style.textAlign), `Unexpected headline alignment at ${path}`);
         }
+        await page.goto(origin + "/support");
+        await page.getByRole("heading", {name: "الدعم", exact: true}).waitFor();
+        await page.getByRole("button", {name: /بلاغ عن مشكلة/}).click();
+        await assertArabicFont(page, "h1");
         await page.route("https://appsforoffice.microsoft.com/**",route=>route.fulfill({contentType:"text/javascript",body:`
             window.officeFixture={clauses:["Synthetic selected clause","Synthetic selected clause"],selection:0,mode:"Off",applied:null,tracked:0};
             window.Office={HostType:{Word:"Word"},AsyncResultStatus:{Succeeded:"ok"},CoercionType:{Text:"text"},onReady:cb=>cb({host:"Word"}),
