@@ -1,33 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { loadReviewDocuments, requireTabularReviewAccess } from "../_helpers";
+import { validateReviewInputs, presentReview } from "@/lib/tabularWorkflow";
 import { requireAuth } from "@/app/api/auth-helpers";
 import { db } from "@/db";
-import { documents, tabularCells, tabularReviews } from "@/db/schema";
+import { tabularReviews } from "@/db/schema";
 import { errorToResponse } from "@/lib/http-error";
-
-async function getAccessibleReview(reviewId: string, userId: string, userEmail: string) {
-  const [review] = await db.select().from(tabularReviews).where(eq(tabularReviews.id, reviewId)).limit(1);
-  if (!review) return null;
-  const shared = Array.isArray(review.shared_with) ? review.shared_with.map(String) : [];
-  if (review.user_id !== userId && !shared.includes(userEmail)) return null;
-  return review;
-}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ reviewId: string }> }) {
   try {
-    const { userId, userEmail } = await requireAuth();
     const { reviewId } = await params;
-    const review = await getAccessibleReview(reviewId, userId, userEmail);
-    if (!review) return NextResponse.json({ detail: "Review not found" }, { status: 404 });
-    const documentIds = Array.isArray(review.document_ids) ? review.document_ids.map(String) : [];
-    const [cells, docs] = await Promise.all([
-      db.select().from(tabularCells).where(eq(tabularCells.review_id, reviewId)),
-      documentIds.length
-        ? db.select().from(documents).where(inArray(documents.id, documentIds))
-        : Promise.resolve([]),
-    ]);
+    const result = await requireTabularReviewAccess(reviewId);
+    if (result.error) return result.error;
+    const { review, userId, userEmail } = result;
+    const { cells, docs } = await loadReviewDocuments(review, userId, userEmail);
     return NextResponse.json({
-      review: { ...review, is_owner: review.user_id === userId, shared_with: review.shared_with || [] },
+      review: { ...presentReview(review), is_owner: review.user_id === userId, shared_with: review.shared_with || [] },
       cells,
       documents: docs.map((doc) => ({ ...doc, storage_path: null, pdf_storage_path: null })),
     });
@@ -41,9 +29,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ rev
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ reviewId: string }> }) {
   try {
-    const { userId } = await requireAuth();
+    const { userId, userEmail } = await requireAuth();
     const { reviewId } = await params;
     const body = await req.json();
+    await validateReviewInputs(userId, userEmail, body.project_id, body.document_ids);
     const values: Partial<typeof tabularReviews.$inferInsert> = { updated_at: new Date() };
     if ("title" in body) values.title = String(body.title || "").trim() || null;
     if ("columns_config" in body) values.columns_config = body.columns_config ?? null;
@@ -52,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
     if ("shared_with" in body && Array.isArray(body.shared_with)) values.shared_with = body.shared_with.map((email: unknown) => String(email).trim().toLowerCase()).filter(Boolean);
     const [review] = await db.update(tabularReviews).set(values).where(and(eq(tabularReviews.id, reviewId), eq(tabularReviews.user_id, userId))).returning();
     if (!review) return NextResponse.json({ detail: "Review not found" }, { status: 404 });
-    return NextResponse.json({ ...review, is_owner: true, shared_with: review.shared_with || [] });
+    return NextResponse.json({ ...presentReview(review), is_owner: true, shared_with: review.shared_with || [] });
   } catch (err) {
     const response = errorToResponse(err);
     if (response) return response;

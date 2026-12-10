@@ -116,7 +116,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         await page.getByRole("heading", { name: "Support", exact: true }).waitFor();
         await page.getByRole("button", { name: /Report a problem/ }).tap();
         await page.getByLabel("Link to the issue (optional)").waitFor();
-        assert.equal(await page.locator('img[src="/agd-logo.svg"]').count(), 1);
+        assert.equal(await page.locator('img[src="/agd-courthouse.png"]').count(), 1);
         await page.goto(origin + "/support");
         await page.getByRole("heading", {name: "الدعم", exact: true}).waitFor();
         await page.getByRole("button", {name: /بلاغ عن مشكلة/}).click();
@@ -280,6 +280,17 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         assert.equal(await toolPage.evaluate(()=>window.opener===null),true);
         await toolPage.close();
         console.log("Tam PDF tools verified from Legal Resources and the project documents tab.");
+        await page.goto(origin + "/workflows");
+        await page.getByRole("button", { name: "Generate CP Checklist", exact: true }).first().click();
+        await page.getByRole("button", { name: "Use", exact: true }).click();
+        await page.locator("summary").filter({hasText: "PDF tools"}).click();
+        for (const path of toolPaths) assert.equal(await page.locator('details[open] a[href="' + path + '"]').count(), 1);
+        await page.getByRole("button", { name: "Close workflow" }).click();
+        const projectChat = await (await page.request.post(origin + "/api/chat/create", {data:{project_id:projectId}})).json();
+        await page.goto(origin + "/projects/" + projectId + "/assistant/chat/" + projectChat.id);
+        await page.getByRole("textbox",{name:"كيف يمكنني مساعدتك في عقدك؟"}).waitFor();
+        await page.reload();
+        await page.getByRole("textbox",{name:"كيف يمكنني مساعدتك في عقدك؟"}).waitFor();
         const chatRequests=[];
         await page.route(origin+"/api/chat", async route => {
             if (route.request().method() !== "POST") return route.continue();

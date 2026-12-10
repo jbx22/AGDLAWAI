@@ -1,7 +1,7 @@
 // Cache only explicitly public static assets. Never cache legal documents,
 // authenticated API responses, HTML, signed URLs or cross-origin requests.
-const CACHE = "agd-law-ai-static-v3";
-const PUBLIC_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/icon.svg"];
+const CACHE = "agd-law-ai-static-v4";
+const PUBLIC_ASSETS = ["/agd-courthouse.png", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) =>

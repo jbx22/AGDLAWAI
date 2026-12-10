@@ -26,7 +26,7 @@ export function SiteLogo({
         <div className={`flex items-center gap-2 ${className}`}>
             <div className="relative shrink-0">
                 <img
-                    src="/agd-logo.svg"
+                    src="/agd-courthouse.png"
                     alt=""
                     width={markSize}
                     height={markSize}

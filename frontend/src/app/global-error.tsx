@@ -79,7 +79,7 @@ export default function GlobalError({
             </head>
             <body>
                 <div className="error-container">
-                    <img src="/agd-logo.svg" alt="AGD Law AI" width="52" height="52" />
+                    <img src="/agd-courthouse.png" alt="AGD Law AI" width="52" height="52" />
                     <h1 className="error-title">Something went wrong</h1>
                     <p className="error-message">
                         We encountered an unexpected error. This has been logged

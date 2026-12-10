@@ -8,12 +8,11 @@ import {
     getProject,
     listProjects,
     listStandaloneDocuments,
-    listWorkflows,
+    listVisibleWorkflows,
     uploadProjectDocument,
     uploadStandaloneDocument,
 } from "@/app/lib/mikeApi";
 import { FileDirectory } from "../shared/FileDirectory";
-import { BUILT_IN_WORKFLOWS } from "../workflows/builtinWorkflows";
 
 interface Props {
     open: boolean;
@@ -23,7 +22,8 @@ interface Props {
         projectId?: string,
         documentIds?: string[],
         columnsConfig?: MikeWorkflow["columns_config"],
-    ) => void;
+        workflowId?: string,
+    ) => Promise<void>;
     projects?: MikeProject[];
     /** When provided, skip the project/directory picker and show only these docs */
     projectDocs?: MikeDocument[];
@@ -60,6 +60,7 @@ export function AddNewTRModal({
     const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(
         new Set(),
     );
+    const [submitting, setSubmitting] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,12 +77,12 @@ export function AddNewTRModal({
         if (!open) return;
 
         setLoadingWorkflows(true);
-        const builtinTabular = BUILT_IN_WORKFLOWS.filter(
-            (w) => w.type === "tabular",
-        );
-        listWorkflows("tabular")
-            .then((custom) => setWorkflows([...builtinTabular, ...custom]))
-            .catch(() => setWorkflows(builtinTabular))
+        listVisibleWorkflows("tabular")
+            .then(setWorkflows)
+            .catch(() => {
+                setWorkflows([]);
+                setUploadError("Could not load workflow templates. Reopen to retry.");
+            })
             .finally(() => setLoadingWorkflows(false));
 
         if (isProjectMode) {
@@ -131,20 +132,25 @@ export function AddNewTRModal({
         onClose();
     }
 
-    function handleSubmit(e: React.FormEvent) {
+    async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
-        if (!title.trim()) return;
+        if (!title.trim() || submitting) return;
         if (underProject && !selectedProjectId) return;
         const selectedWorkflow = workflows.find(
             (w) => w.id === selectedWorkflowId,
         );
-        onAdd(
-            title.trim(),
-            underProject ? selectedProjectId : undefined,
-            selectedDocIds.size > 0 ? [...selectedDocIds] : undefined,
-            selectedWorkflow?.columns_config ?? undefined,
-        );
-        handleClose();
+        setSubmitting(true);
+        setUploadError(null);
+        try {
+            await onAdd(title.trim(), underProject ? selectedProjectId : undefined,
+                selectedDocIds.size > 0 ? [...selectedDocIds] : undefined,
+                selectedWorkflow?.columns_config ?? undefined, selectedWorkflow?.id);
+            handleClose();
+        } catch {
+            setUploadError("Could not create this review. Check your selection and try again.");
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     async function handleSelectProject(projectId: string) {
@@ -523,12 +529,12 @@ export function AddNewTRModal({
                             <button
                                 type="submit"
                                 disabled={
-                                    !title.trim() ||
+                                    submitting || uploading || !title.trim() ||
                                     (underProject && !selectedProjectId)
                                 }
                                 className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-40 transition-colors"
                             >
-                                Create
+                                {submitting ? "Creating…" : "Create"}
                             </button>
                         </div>
                     </div>

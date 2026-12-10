@@ -20,7 +20,7 @@ import {
     unhideWorkflow,
 } from "@/app/lib/mikeApi";
 import type { MikeWorkflow } from "../shared/types";
-import { BUILT_IN_WORKFLOWS, BUILT_IN_IDS } from "./builtinWorkflows";
+import { BUILT_IN_WORKFLOWS, BUILT_IN_IDS } from "@/lib/builtinWorkflows";
 import { DisplayWorkflowModal } from "./DisplayWorkflowModal";
 import { NewWorkflowModal } from "./NewWorkflowModal";
 import { ToolbarTabs } from "../shared/ToolbarTabs";
@@ -44,6 +44,8 @@ export function WorkflowList() {
     const router = useRouter();
     const { user } = useAuth();
     const [custom, setCustom] = useState<MikeWorkflow[]>([]);
+    const [error, setError] = useState("");
+    const [reload, setReload] = useState(0);
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState<MikeWorkflow | null>(null);
     const [activeTab, setActiveTab] = useState<Tab>("all");
@@ -63,6 +65,8 @@ export function WorkflowList() {
     const typeFilterRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        setLoading(true);
+        setError("");
         Promise.all([
             listWorkflows("assistant"),
             listWorkflows("tabular"),
@@ -72,9 +76,9 @@ export function WorkflowList() {
                 setCustom([...assistant, ...tabular]);
                 setHiddenBuiltinIds(hidden);
             })
-            .catch(() => setCustom([]))
+            .catch(() => setError("Could not load all workflows. Try again."))
             .finally(() => setLoading(false));
-    }, []);
+    }, [reload]);
 
     useEffect(() => {
         setSelectedIds([]);
@@ -137,15 +141,16 @@ export function WorkflowList() {
         .filter((wf) => !typeFilter || wf.type === typeFilter)
         .filter((wf) => !q || wf.title.toLowerCase().includes(q));
 
+    const selectable = filtered.filter(wf => BUILT_IN_IDS.has(wf.id) || (!wf.is_system && wf.is_owner !== false));
     const allSelected =
-        filtered.length > 0 &&
-        filtered.every((wf) => selectedIds.includes(wf.id));
+        selectable.length > 0 &&
+        selectable.every((wf) => selectedIds.includes(wf.id));
     const someSelected =
         !allSelected && filtered.some((wf) => selectedIds.includes(wf.id));
 
     function toggleAll() {
         if (allSelected) setSelectedIds([]);
-        else setSelectedIds(filtered.map((wf) => wf.id));
+        else setSelectedIds(selectable.map((wf) => wf.id));
     }
 
     function toggleOne(id: string) {
@@ -155,48 +160,28 @@ export function WorkflowList() {
     }
 
     async function handleHideWorkflow(id: string) {
-        setHiddenBuiltinIds((prev) => [...prev, id]);
-        await hideWorkflow(id).catch(() => {
-            setHiddenBuiltinIds((prev) => prev.filter((x) => x !== id));
-        });
+        await hideWorkflow(id);
+        setHiddenBuiltinIds(prev => [...new Set([...prev, id])]);
     }
 
     async function handleUnhideWorkflow(id: string) {
-        setHiddenBuiltinIds((prev) => prev.filter((x) => x !== id));
-        await unhideWorkflow(id).catch(() => {
-            setHiddenBuiltinIds((prev) => [...prev, id]);
-        });
+        await unhideWorkflow(id);
+        setHiddenBuiltinIds(prev => prev.filter(hidden => hidden !== id));
     }
 
-    async function handleBulkRemove() {
-        const ids = [...selectedIds];
-        setActionsOpen(false);
-        setSelectedIds([]);
-        const builtinIds = ids.filter((id) => BUILT_IN_IDS.has(id));
-        const customIds = ids.filter((id) => !BUILT_IN_IDS.has(id));
-        if (builtinIds.length > 0) {
-            setHiddenBuiltinIds((prev) => [
-                ...prev,
-                ...builtinIds.filter((id) => !prev.includes(id)),
-            ]);
-            await Promise.all(
-                builtinIds.map((id) => hideWorkflow(id).catch(() => {})),
-            );
-        }
-        if (customIds.length > 0) {
-            await Promise.all(
-                customIds.map((id) => deleteWorkflow(id).catch(() => {})),
-            );
-            setCustom((prev) => prev.filter((w) => !customIds.includes(w.id)));
-        }
+    async function removeWorkflow(id: string) {
+        if (BUILT_IN_IDS.has(id)) return handleHideWorkflow(id);
+        await deleteWorkflow(id);
+        setCustom(prev => prev.filter(workflow => workflow.id !== id));
     }
 
-    async function handleBulkUnhide() {
-        const ids = [...selectedIds];
+    async function applyActions(ids: string[], action: (id: string) => Promise<void>) {
         setActionsOpen(false);
-        setSelectedIds([]);
-        setHiddenBuiltinIds((prev) => prev.filter((id) => !ids.includes(id)));
-        await Promise.all(ids.map((id) => unhideWorkflow(id).catch(() => {})));
+        setError("");
+        const results = await Promise.allSettled(ids.map(action));
+        const failed = ids.filter((_, index) => results[index].status === "rejected");
+        setSelectedIds(failed);
+        if (failed.length) setError("Some changes could not be saved. Your selection is available to retry.");
     }
 
     const getTypeMeta = (type: MikeWorkflow["type"]) =>
@@ -333,14 +318,14 @@ export function WorkflowList() {
                         <div className="absolute top-full right-0 mt-1 w-36 rounded-lg border border-gray-100 bg-white shadow-lg z-50 overflow-hidden">
                             {activeTab === "hidden" ? (
                                 <button
-                                    onClick={handleBulkUnhide}
+                                    onClick={() => applyActions(selectedIds, handleUnhideWorkflow)}
                                     className="w-full px-3 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-50 transition-colors"
                                 >
                                     Unhide
                                 </button>
                             ) : (
                                 <button
-                                    onClick={handleBulkRemove}
+                                    onClick={() => applyActions(selectedIds, removeWorkflow)}
                                     className="w-full px-3 py-1.5 text-left text-xs text-red-600 hover:bg-red-50 transition-colors"
                                 >
                                     Delete
@@ -386,6 +371,9 @@ export function WorkflowList() {
                 actions={toolbarActions}
             />
 
+            {error && <div role="alert" className="flex items-center gap-3 px-4 text-sm text-red-700">
+                {error}<button className="min-h-11 underline" onClick={() => setReload(n => n + 1)}>Reload</button>
+            </div>}
             {/* Table */}
             <div className="flex-1 overflow-auto">
                 <div className="min-w-max">
@@ -395,6 +383,7 @@ export function WorkflowList() {
                             {!loading && (
                                 <input
                                     type="checkbox"
+                                    aria-label="Select all editable rows"
                                     checked={allSelected}
                                     ref={(el) => {
                                         if (el) el.indeterminate = someSelected;
@@ -491,7 +480,7 @@ export function WorkflowList() {
                             <div
                                 key={wf.id}
                                 onClick={() => setSelected(wf)}
-                                className="group flex items-center h-10 pr-3 md:pr-10 border-b border-gray-50 hover:bg-gray-50 cursor-pointer transition-colors"
+                                className="group flex items-center min-h-11 pr-3 md:pr-10 border-b border-gray-50 hover:bg-gray-50 cursor-pointer transition-colors"
                             >
                                 <div
                                     className={`sticky left-0 z-[60] ${CHECK_W} p-2 flex items-center justify-center ${rowBg} group-hover:bg-gray-50`}
@@ -499,15 +488,17 @@ export function WorkflowList() {
                                 >
                                     <input
                                         type="checkbox"
+                                        aria-label={`Select ${wf.title}`}
+                                        disabled={!selectable.includes(wf)}
                                         checked={selectedIds.includes(wf.id)}
                                         onChange={() => toggleOne(wf.id)}
                                         className="h-2.5 w-2.5 rounded border-gray-200 cursor-pointer accent-black"
                                     />
                                 </div>
                                 <div className={`sticky left-8 z-[60] ${NAME_COL_W} p-2 ${rowBg} group-hover:bg-gray-50`}>
-                                    <span className="text-sm text-gray-800 truncate block">
+                                    <button type="button" className="min-h-11 text-start text-sm text-gray-800 truncate block max-w-full" onClick={() => setSelected(wf)}>
                                         {wf.title}
-                                    </span>
+                                    </button>
                                 </div>
                                 <div className="ml-auto w-28 shrink-0">
                                     {(() => {
@@ -538,7 +529,7 @@ export function WorkflowList() {
                                     {wf.is_system ? (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600">
                                             <BizLawIcon size={14} />
-                                            Mike
+                                            AGD Law AI
                                         </span>
                                     ) : wf.user_id === user?.id ? (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600">
@@ -558,30 +549,23 @@ export function WorkflowList() {
                                     className="w-8 shrink-0 flex justify-end"
                                     onClick={(e) => e.stopPropagation()}
                                 >
-                                    {wf.is_system ? (
+                                    {BUILT_IN_IDS.has(wf.id) ? (
                                         activeTab === "hidden" ? (
                                             <RowActions
                                                 onUnhide={() =>
-                                                    handleUnhideWorkflow(wf.id)
+                                                    applyActions([wf.id], handleUnhideWorkflow)
                                                 }
                                             />
                                         ) : (
                                             <RowActions
                                                 onHide={() =>
-                                                    handleHideWorkflow(wf.id)
+                                                    applyActions([wf.id], handleHideWorkflow)
                                                 }
                                             />
                                         )
                                     ) : wf.is_owner === false ? null : (
                                         <RowActions
-                                            onDelete={async () => {
-                                                await deleteWorkflow(wf.id);
-                                                setCustom((prev) =>
-                                                    prev.filter(
-                                                        (w) => w.id !== wf.id,
-                                                    ),
-                                                );
-                                            }}
+                                            onDelete={() => applyActions([wf.id], removeWorkflow)}
                                         />
                                     )}
                                 </div>

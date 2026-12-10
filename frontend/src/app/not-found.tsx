@@ -4,7 +4,7 @@ export default function NotFound() {
     return (
         <div className="min-h-screen bg-paper flex items-center justify-center px-4">
             <div className="text-center max-w-md">
-                <img src="/agd-logo.svg" alt="AGD Law AI" width="52" height="52" className="mx-auto mb-4" />
+                <img src="/agd-courthouse.png" alt="AGD Law AI" width="52" height="52" className="mx-auto mb-4" />
                 <h1 className="text-3xl font-eb-garamond font-light text-gray-900 mb-3">
                     Page not found
                 </h1>

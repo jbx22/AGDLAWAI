@@ -3,8 +3,8 @@
  * Uses Drizzle ORM instead of PostgreSQL client.
  */
 import { db } from "@/db";
-import { projects, documents } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { projects, documents, users } from "@/db/schema";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 export type ProjectAccess =
   | {
@@ -17,6 +17,12 @@ export type ProjectAccess =
       };
     }
   | { ok: false };
+
+export async function verifiedSharingEmail(userId: string) {
+  const [user] = await db.select({ email: users.email }).from(users)
+    .where(and(eq(users.id, userId), isNotNull(users.email_verified_at))).limit(1);
+  return user?.email.trim().toLowerCase() || null;
+}
 
 export async function checkProjectAccess(
   projectId: string,
@@ -48,7 +54,7 @@ export async function checkProjectAccess(
 
   const sharedWith = Array.isArray(proj.shared_with) ? proj.shared_with : [];
   const email = (userEmail ?? "").toLowerCase();
-  if (email && sharedWith.some((e: string) => (e ?? "").toLowerCase() === email)) {
+  if (email && sharedWith.some((e: string) => (e ?? "").toLowerCase() === email) && await verifiedSharingEmail(userId) === email) {
     return { ok: true, isOwner: false, project: proj };
   }
 
@@ -79,7 +85,7 @@ export async function ensureReviewAccess(
   if (review.user_id === userId) return { ok: true, isOwner: true };
   const email = (userEmail ?? "").toLowerCase();
   if (email && Array.isArray(review.shared_with)) {
-    if (review.shared_with.some((e: string) => (e ?? "").toLowerCase() === email)) {
+    if (review.shared_with.some((e: string) => (e ?? "").toLowerCase() === email) && await verifiedSharingEmail(userId) === email) {
       return { ok: true, isOwner: false };
     }
   }
@@ -93,30 +99,14 @@ export async function listAccessibleProjectIds(
   userId: string,
   userEmail: string | null | undefined,
 ): Promise<string[]> {
-  const ownRows = await db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(eq(projects.user_id, userId));
-
-  const ids = new Set<string>();
-  for (const p of ownRows) ids.add(p.id);
-
-  if (userEmail) {
-    const sharedRows = await db
-      .select({ id: projects.id, shared_with: projects.shared_with })
-      .from(projects)
-      .where(sql`${projects.user_id} <> ${userId}`);
-
-    const email = userEmail.toLowerCase();
-    for (const p of sharedRows) {
-      const sw = (p.shared_with as string[] | null) ?? [];
-      if (sw.some((e: string) => (e ?? "").toLowerCase() === email)) {
-        ids.add(p.id);
-      }
-    }
-  }
-
-  return [...ids];
+  const email = userEmail && await verifiedSharingEmail(userId);
+  const rows = await db.select({ id: projects.id }).from(projects).where(
+    email ? sql`${projects.user_id} = ${userId} or exists (
+      select 1 from jsonb_array_elements_text(case when jsonb_typeof(${projects.shared_with}) = 'array' then ${projects.shared_with} else '[]'::jsonb end) as member(email)
+      where lower(member.email) = ${email}
+    )` : eq(projects.user_id, userId)
+  );
+  return rows.map(project => project.id);
 }
 
 export async function filterAccessibleDocumentIds(
@@ -133,7 +123,7 @@ export async function filterAccessibleDocumentIds(
       project_id: documents.project_id,
     })
     .from(documents)
-    .where(sql`${documents.id} = ANY(${documentIds})`);
+    .where(inArray(documents.id, documentIds));
 
   if (docs.length === 0) return [];
 
