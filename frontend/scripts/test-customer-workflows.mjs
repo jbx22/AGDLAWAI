@@ -167,6 +167,20 @@ try {
     const snapshot=await exported.json();
     assert.equal(snapshot.manifest.documents.length,1);
     assert.equal(snapshot.manifest.documents[0].filename,"Fixture.docx");
+    const [readyDoc] = await sql`select id from documents where project_id=${project.id}`;
+    const [incompleteDoc] = await sql`insert into documents(user_id,project_id,filename)
+        values(${other.user.id},${project.id},'Incomplete fixture.pdf') returning id`;
+    const download = (account, ids) => account.request("/api/single-documents/download-zip",json("POST",{document_ids:ids}));
+    assert.equal((await download(owner,[readyDoc.id])).status,200);
+    assert.equal((await download(owner,[readyDoc.id,null])).status,400);
+    assert.equal((await download(owner,[readyDoc.id,incompleteDoc.id])).status,409);
+    assert.equal((await download(owner,[readyDoc.id,randomUUID()])).status,404);
+    assert.equal((await download(other,[readyDoc.id])).status,404);
+    const removeFixture = account => account.request("/api/single-documents/"+incompleteDoc.id,{method:"DELETE"});
+    assert.equal((await owner.request("/api/single-documents",{method:"DELETE"})).status,400);
+    assert.equal((await removeFixture(owner)).status,403,"Project owner cannot delete another creator's document");
+    assert.equal((await removeFixture(other)).status,204,"The creator can delete their document");
+    assert.equal((await removeFixture(other)).status,404);
     assert.equal((await other.request("/api/projects/"+project.id+"/integrity")).status,404);
     assert.equal((await other.request("/api/clause-review",json("POST",{...clause,instruction:"truncate-fixture"}))).status,422);
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");

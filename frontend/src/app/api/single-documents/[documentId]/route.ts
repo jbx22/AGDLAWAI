@@ -10,6 +10,9 @@ export async function DELETE(
     const { documentId } = await params;
     const access = await requireDocumentAccess(documentId);
     if ("error" in access) return access.error;
+    if (access.doc.user_id !== access.userId) {
+      return NextResponse.json({ detail: "Only the document creator can delete this document" }, { status: 403 });
+    }
 
     await deleteDocumentAndFiles(documentId);
     return new NextResponse(null, { status: 204 });

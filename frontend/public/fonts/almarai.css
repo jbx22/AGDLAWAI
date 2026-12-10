@@ -1,0 +1,36 @@
+/* Arabic subsets. Latin text continues to use each interface's existing font. */
+@font-face {
+    font-family: "Almarai";
+    font-style: normal;
+    font-weight: 300;
+    font-display: swap;
+    src: url("/fonts/almarai-v19-arabic-300.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC, U+10E60-10E7F, U+10EC0-10EFF, U+1EE00-1EEFF;
+}
+
+@font-face {
+    font-family: "Almarai";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/almarai-v19-arabic-400.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC, U+10E60-10E7F, U+10EC0-10EFF, U+1EE00-1EEFF;
+}
+
+@font-face {
+    font-family: "Almarai";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("/fonts/almarai-v19-arabic-700.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC, U+10E60-10E7F, U+10EC0-10EFF, U+1EE00-1EEFF;
+}
+
+@font-face {
+    font-family: "Almarai";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url("/fonts/almarai-v19-arabic-800.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC, U+10E60-10E7F, U+10EC0-10EFF, U+1EE00-1EEFF;
+}

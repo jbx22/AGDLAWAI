@@ -511,11 +511,6 @@
   transform: scaleX(-1);
 }
 
-/* Arabic font optimization */
-html[lang="ar"] {
-  --font-sans: var(--font-arabic-sans), 'Noto Naskh Arabic', 'Scheherazade New', 'Traditional Arabic', serif;
-}
-
 /* RTL margin/padding adjustments */
 [dir="rtl"] .ml-auto { margin-left: unset; margin-right: auto; }
 [dir="rtl"] .mr-auto { margin-right: unset; margin-left: auto; }

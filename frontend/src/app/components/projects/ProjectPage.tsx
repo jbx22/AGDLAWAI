@@ -98,6 +98,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
             ? tabParam
             : initialTab;
     const [addDocsOpen, setAddDocsOpen] = useState(false);
+    const [downloadFailed, setDownloadFailed] = useState(false);
     const [peopleModalOpen, setPeopleModalOpen] = useState(false);
     const [ownerOnlyAction, setOwnerOnlyAction] = useState<string | null>(null);
     const { user } = useAuth();
@@ -598,14 +599,19 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
 
     async function handleDownloadSelectedDocs() {
         setActionsOpen(false);
+        setDownloadFailed(false);
         const ids = [...selectedDocIds];
-        if (ids.length === 1) { await downloadDoc(ids[0]); return; }
-        const blob = await downloadDocumentsZip(ids);
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "documents.zip";
-        a.click();
-        URL.revokeObjectURL(a.href);
+        try {
+            if (ids.length === 1) { await downloadDoc(ids[0]); return; }
+            const blob = await downloadDocumentsZip(ids);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "documents.zip";
+            a.click();
+            URL.revokeObjectURL(a.href);
+        } catch {
+            setDownloadFailed(true);
+        }
     }
 
     async function handleRemoveSelectedFromFolder() {
@@ -1280,6 +1286,11 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                 }
             />
 
+            {tab === "documents" && downloadFailed && (
+                <p role="alert" dir="rtl" className="px-4 py-2 text-sm text-red-700 md:px-10">
+                    تعذّر تنزيل المستندات المحددة. تحقّق من توفرها ثم أعد المحاولة.
+                </p>
+            )}
             {tab === "documents" && (
                 <details dir="rtl" className="shrink-0 border-b px-4 py-1 md:px-10">
                     <summary className="w-fit cursor-pointer py-3 text-sm font-medium">أدوات تام PDF للعقود</summary>

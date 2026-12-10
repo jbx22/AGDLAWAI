@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {Document, Packer, Paragraph} from "docx";
+
+async function assertArabicFont(page, selector) {
+    await page.locator(selector).first().waitFor({state:"visible"});
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const client = await page.context().newCDPSession(page);
+    try {
+        await client.send("DOM.enable");
+        await client.send("CSS.enable");
+        const {root} = await client.send("DOM.getDocument");
+        const {nodeId} = await client.send("DOM.querySelector", {nodeId: root.nodeId, selector});
+        const {fonts} = await client.send("CSS.getPlatformFontsForNode", {nodeId});
+        assert.ok(fonts.some(font => font.isCustomFont && font.familyName === "Almarai" && font.glyphCount > 0),
+            `Expected Almarai glyphs at ${new URL(page.url()).pathname} ${selector}`);
+    } finally {
+        await client.detach();
+    }
+}
+
 export async function exerciseUI(origin,cookies,projectId,chatId) {
     const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
     const {chromium}=require("playwright-core");
@@ -28,6 +46,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
                 LocationRelation:{equal:"Equal"},run:async (...args)=>args.at(-1)({sync:async()=>{},document:{load(){},
                     get changeTrackingMode(){return officeFixture.mode},getSelection(){return wordRange(officeFixture.selection)}}})};`}));
         await page.goto(origin+"/word/taskpane.html");
+        await assertArabicFont(page, "h1");
         assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
         for(const width of [360,390,768,1280]) {
             await page.setViewportSize({width,height:800});
@@ -73,6 +92,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
         await page.route("https://www.googleapis.com/drive/v3/files/fixture/**",route=>route.fulfill({status:200,contentType:"application/octet-stream",body:file}));
         const googleSdkRequest=page.waitForRequest("https://apis.google.com/js/api.js");
         await page.goto(origin+"/drive/import.html?project="+projectId);
+        await assertArabicFont(page, "h1");
         assert.equal(await (await googleSdkRequest).headerValue("referer"),origin+"/");
         await page.evaluate(()=>{ window.pickerAction="error"; });
         await page.locator("#choose").click();
@@ -111,6 +131,7 @@ export async function exerciseUI(origin,cookies,projectId,chatId) {
         const hydrated=page.waitForResponse(r=>r.url()===origin+"/api/billing/trial");
         await page.goto(origin+"/legal-resources");
         await hydrated;
+        await assertArabicFont(page, "#tam-pdf");
         const toolPaths=["compare-pdf","redact-pdf","merge"].map(slug=>"https://pdf.wasfai.com/tools/"+slug+"/");
         const resourcesTools=page.getByRole("region",{name:"أدوات تام PDF للعقود"}).getByRole("link");
         assert.deepEqual(await resourcesTools.evaluateAll(links=>links.map(link=>link.href)),toolPaths);
