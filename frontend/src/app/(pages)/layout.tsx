@@ -76,6 +76,7 @@ export default function BizLawLayout({
         return (
             <div className="flex min-h-screen items-center justify-center bg-paper">
                 <div className="text-center max-w-md px-6">
+                    <div className="mb-5 flex justify-center"><SiteLogo asLink size="sm" /></div>
                     <h1 className="text-2xl font-bold text-forest mb-4">الرجاء تسجيل الدخول</h1>
                     <p className="text-[#55565c] mb-6">يجب تسجيل الدخول للوصول إلى هذه الصفحة.</p>
                     <Link href="/login" className="inline-flex items-center gap-2 rounded-md bg-secondary px-5 py-3 text-sm font-bold text-forest transition hover:bg-sage">

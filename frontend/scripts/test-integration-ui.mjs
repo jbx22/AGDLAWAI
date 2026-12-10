@@ -112,6 +112,11 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         await page.waitForURL("**/subscription");
         await page.getByRole("button",{name:"تحديث",exact:true}).tap();
         await page.getByText("لا توجد فواتير مدفوعة لهذا الحساب.").waitFor();
+        await page.goto(origin + "/en/support");
+        await page.getByRole("heading", { name: "Support", exact: true }).waitFor();
+        await page.getByRole("button", { name: /Report a problem/ }).tap();
+        await page.getByLabel("Link to the issue (optional)").waitFor();
+        assert.equal(await page.locator('img[src="/agd-logo.svg"]').count(), 1);
         await page.goto(origin + "/support");
         await page.getByRole("heading", {name: "الدعم", exact: true}).waitFor();
         await page.getByRole("button", {name: /بلاغ عن مشكلة/}).click();
