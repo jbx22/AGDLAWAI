@@ -545,23 +545,11 @@ function citationReminder(docLabel: string, filename: string): string {
  * slug from the prior turn would be meaningless. Falls back to filename
  * only if the doc is no longer in the index (deleted, scope changed).
  */
-export async function enrichWithPriorEvents(
+export function enrichWithPriorEvents(
     messages: ChatMessage[],
-    chatId: string | null | undefined,
-    db: ReturnType<typeof createServerQueries>,
+    content: unknown,
     docIndex: DocIndex,
-): Promise<ChatMessage[]> {
-    if (!chatId) return messages;
-    const { data: rows } = await db
-        .from("chat_messages")
-        .select("content, created_at")
-        .eq("chat_id", chatId)
-        .eq("role", "assistant")
-        .order("created_at", { ascending: false })
-        .limit(1);
-
-    const lastRow = rows?.[0] as { content?: unknown } | undefined;
-    const content = lastRow?.content;
+): ChatMessage[] {
     if (!Array.isArray(content)) return messages;
 
     const slugByDocumentId = new Map<string, string>();
@@ -2742,7 +2730,9 @@ export async function runLLMStream(params: {
             return;
         }
 
-        const keep = Math.min(CITATIONS_OPEN_TAG.length - 1, combined.length);
+        // Hold only a possible opening tag so an interrupted answer keeps its visible tail.
+        let keep = Math.min(CITATIONS_OPEN_TAG.length - 1, combined.length);
+        while (keep && !combined.endsWith(CITATIONS_OPEN_TAG.slice(0, keep))) keep--;
         const visible = combined.slice(0, combined.length - keep);
         visibleTailBuffer = combined.slice(combined.length - keep);
         if (visible) {

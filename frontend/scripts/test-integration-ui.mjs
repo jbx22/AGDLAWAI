@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {Document, Packer, Paragraph} from "docx";
-export async function exerciseUI(origin,cookies,projectId) {
+export async function exerciseUI(origin,cookies,projectId,chatId) {
     const require=createRequire(process.env.AGD_UI_RUNNER+"/package.json");
     const {chromium}=require("playwright-core");
     const browser=await chromium.launch({channel:"chrome",headless:true});
@@ -14,12 +14,19 @@ export async function exerciseUI(origin,cookies,projectId) {
         const errors=[];
         page.on("pageerror",err=>errors.push(err.message));
         await page.route("https://appsforoffice.microsoft.com/**",route=>route.fulfill({contentType:"text/javascript",body:`
-            window.officeFixture={selection:"Synthetic selected clause",mode:"Off",applied:null};
+            window.officeFixture={clauses:["Synthetic selected clause","Synthetic selected clause"],selection:0,mode:"Off",applied:null,tracked:0};
             window.Office={HostType:{Word:"Word"},AsyncResultStatus:{Succeeded:"ok"},CoercionType:{Text:"text"},onReady:cb=>cb({host:"Word"}),
-                context:{requirements:{isSetSupported:()=>true},document:{getSelectedDataAsync:(_,cb)=>cb({status:"ok",value:officeFixture.selection})}}};
+                context:{requirements:{isSetSupported:()=>true},document:{getSelectedDataAsync:(_,cb)=>
+                    cb({status:"ok",value:officeFixture.clauses[officeFixture.selection]})}}};
+            const wordRange=index=>({
+                index, getRange(){return wordRange(index)}, get text(){return officeFixture.clauses[index]}, load(){},
+                track(){officeFixture.tracked++}, untrack(){officeFixture.tracked--},
+                compareLocationWith(other){return {value:index===other.index?"Equal":"Unrelated"}},
+                insertText(text){officeFixture.clauses[index]=text;officeFixture.applied=index}
+            });
             window.Word={ChangeTrackingMode:{off:"Off",trackAll:"TrackAll",trackMineOnly:"TrackMineOnly"},InsertLocation:{replace:"Replace"},
-                run:async cb=>cb({sync:async()=>{},document:{load(){},get changeTrackingMode(){return officeFixture.mode},
-                getSelection(){return {text:officeFixture.selection,load(){},insertText(text){officeFixture.applied=text}}}}})};`}));
+                LocationRelation:{equal:"Equal"},run:async (...args)=>args.at(-1)({sync:async()=>{},document:{load(){},
+                    get changeTrackingMode(){return officeFixture.mode},getSelection(){return wordRange(officeFixture.selection)}}})};`}));
         await page.goto(origin+"/word/taskpane.html");
         assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
         for(const width of [360,390,768,1280]) {
@@ -37,28 +44,54 @@ export async function exerciseUI(origin,cookies,projectId) {
         await page.locator("#apply").click();
         await page.waitForFunction(()=>document.getElementById("status").textContent.includes("فعّل"));
         assert.equal(await page.evaluate(()=>officeFixture.applied),null);
-        await page.evaluate(()=>{officeFixture.mode="TrackAll";officeFixture.selection="Changed selection";});
+        await page.evaluate(()=>{officeFixture.mode="TrackAll";officeFixture.selection=1;});
         await page.locator("#apply").click();
         await page.waitForFunction(()=>document.getElementById("status").textContent.includes("تغيّر"));
-        await page.evaluate(()=>{officeFixture.selection="Synthetic selected clause";});
+        assert.equal(await page.evaluate(()=>officeFixture.applied),null,"Another occurrence of the same text must be left intact");
+        await page.evaluate(()=>{
+            officeFixture.selection=0;officeFixture.clauses[0]="Changed selection";
+            document.getElementById("status").textContent="";
+        });
         await page.locator("#apply").click();
-        await page.waitForFunction(()=>officeFixture.applied==="Synthetic proposed clause.");
+        await page.waitForFunction(()=>document.getElementById("status").textContent.includes("تغيّر"));
+        assert.equal(await page.evaluate(()=>officeFixture.applied),null,"Edited source text must be left intact");
+        await page.evaluate(()=>{officeFixture.clauses[0]="Synthetic selected clause";});
+        await page.locator("#apply").click();
+        await page.waitForFunction(()=>officeFixture.applied===0 && officeFixture.tracked===0);
+        assert.deepEqual(await page.evaluate(()=>officeFixture.clauses),["Synthetic proposed clause.","Synthetic selected clause"]);
         const file=await Packer.toBuffer(new Document({sections:[{children:[new Paragraph("Synthetic contract fixture")]}]}));
-        let scope, tokenForwarded=false;
+        let tokenForwarded=false;
         page.on("request",request=>{ if(request.url().startsWith(origin) && request.headers().authorization==="Bearer fixture-drive-token") tokenForwarded=true; });
         await page.route("https://accounts.google.com/gsi/client",route=>route.fulfill({contentType:"text/javascript",body:`
             window.google??={};google.accounts={oauth2:{initTokenClient(opts){window.driveScope=opts.scope;return {requestAccessToken(){opts.callback({access_token:"fixture-drive-token"})}}}}};`}));
         await page.route("https://apis.google.com/js/api.js",route=>route.fulfill({contentType:"text/javascript",body:`
             window.gapi={load:(name,opts)=>opts.callback()};window.google??={};google.picker={
-              DocsView:class {setMimeTypes(){return this}},Action:{CANCEL:"cancel",PICKED:"picked"},
+              DocsView:class {setMimeTypes(){return this}},Action:{CANCEL:"cancel",PICKED:"picked",ERROR:"error"},
               PickerBuilder:class {addView(){return this}setOAuthToken(){return this}setDeveloperKey(){return this}setAppId(){return this}setOrigin(){return this}
-              setCallback(cb){this.cb=cb;return this}build(){return this}setVisible(){this.cb({action:"picked",docs:[{id:"fixture",name:"Fixture",mimeType:"application/vnd.google-apps.document"}]})}}
+              setCallback(cb){this.cb=cb;return this}build(){return this}setVisible(){this.cb({action:window.pickerAction || "picked",docs:[{id:"fixture",name:"Fixture",mimeType:"application/vnd.google-apps.document"}]})}}
             };`}));
         await page.route("https://www.googleapis.com/drive/v3/files/fixture/**",route=>route.fulfill({status:200,contentType:"application/octet-stream",body:file}));
+        const googleSdkRequest=page.waitForRequest("https://apis.google.com/js/api.js");
         await page.goto(origin+"/drive/import.html?project="+projectId);
+        assert.equal(await (await googleSdkRequest).headerValue("referer"),origin+"/");
+        await page.evaluate(()=>{ window.pickerAction="error"; });
         await page.locator("#choose").click();
-        scope=await page.evaluate(()=>window.driveScope);
-        assert.equal(scope,"https://www.googleapis.com/auth/drive.file");
+        assert.match(await page.locator("#status").textContent(),/أعد المحاولة/);
+        assert.equal(await page.locator("#import").isDisabled(),true);
+        await page.evaluate(()=>{ window.pickerAction="picked"; });
+        const uploadUrl=origin+"/api/projects/"+projectId+"/documents";
+        for (const reply of [
+            {status:200,contentType:"text/html",body:"Sign in"},
+            {status:201,json:{id:projectId,project_id:null,status:"ready"}},
+        ]) {
+            await page.route(uploadUrl,route=>route.fulfill(reply),{times:1});
+            await page.locator("#choose").click();
+            await page.locator("#import").click();
+            await page.getByRole("status").filter({hasText:"راجع مستندات المشروع"}).waitFor();
+            assert.equal(await page.locator("#import").isDisabled(),true);
+        }
+        await page.locator("#choose").click();
+        assert.equal(await page.evaluate(()=>window.driveScope),"https://www.googleapis.com/auth/drive.file");
         assert.equal(await page.locator("#name").textContent(),"Fixture");
         await page.locator("#import").click();
         await page.waitForFunction(()=>document.getElementById("status").textContent.includes("حُفظ"));
@@ -78,6 +111,9 @@ export async function exerciseUI(origin,cookies,projectId) {
         const hydrated=page.waitForResponse(r=>r.url()===origin+"/api/billing/trial");
         await page.goto(origin+"/legal-resources");
         await hydrated;
+        const toolPaths=["compare-pdf","redact-pdf","merge"].map(slug=>"https://pdf.wasfai.com/tools/"+slug+"/");
+        const resourcesTools=page.getByRole("region",{name:"أدوات تام PDF للعقود"}).getByRole("link");
+        assert.deepEqual(await resourcesTools.evaluateAll(links=>links.map(link=>link.href)),toolPaths);
         const popupReady=page.waitForEvent("popup",{timeout:15000});
         await page.locator("#wg3-pdf").setInputFiles({name:"synthetic.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 test fixture")});
         await page.getByRole("button",{name:"نقل الملف إلى وقّع"}).click();
@@ -89,6 +125,44 @@ export async function exerciseUI(origin,cookies,projectId) {
             throw Error("WG3 handoff check: "+message+" "+JSON.stringify(popupState));
         }
         console.log("WG3 handoff verified with an isolated recipient fixture.");
+        await page.goto(origin+"/projects/"+projectId);
+        const projectTools=page.locator("details").filter({has:page.getByText("أدوات تام PDF للعقود",{exact:true})});
+        await projectTools.locator("summary").click();
+        const links=projectTools.getByRole("link");
+        assert.deepEqual(await links.evaluateAll(items=>items.map(link=>link.href)),toolPaths);
+        let toolRequest;
+        await context.route("https://pdf.wasfai.com/**",route=>{
+            toolRequest=route.request();
+            return route.fulfill({contentType:"text/html",body:"<title>Tam PDF fixture</title>"});
+        });
+        const opened=page.waitForEvent("popup");
+        await links.first().click();
+        const toolPage=await opened;
+        await toolPage.waitForLoadState();
+        assert.equal(toolPage.url(),toolPaths[0]);
+        assert.equal(toolRequest.headers().referer,undefined);
+        assert.equal(await toolPage.evaluate(()=>window.opener===null),true);
+        await toolPage.close();
+        console.log("Tam PDF tools verified from Legal Resources and the project documents tab.");
+        const chatRequests=[];
+        await page.route(origin+"/api/chat", async route => {
+            if (route.request().method() !== "POST") return route.continue();
+            chatRequests.push(route.request().postDataJSON());
+            // Close the response after a partial delta, as an interrupted connection can.
+            await route.fulfill({contentType:"text/event-stream",body:'data: {"type":"content_delta","text":"Partial browser fixture."}\n\n'});
+        });
+        await page.goto(origin+"/assistant/chat/"+chatId);
+        await page.getByText("Synthetic streaming answer.",{exact:true}).first().waitFor();
+        const prompt=page.getByRole("textbox",{name:"كيف يمكنني مساعدتك في عقدك؟"});
+        await prompt.fill("Check interruption handling");
+        await prompt.press("Enter");
+        await page.getByText("توقّف الرد قبل اكتماله.",{exact:false}).waitFor();
+        await page.getByText("Partial browser fixture.",{exact:true}).first().waitFor();
+        await prompt.fill("Continue the partial response");
+        const followup=page.waitForResponse(response=>response.request().method()==="POST" && response.url()===origin+"/api/chat");
+        await prompt.press("Enter");
+        await followup;
+        assert.equal(chatRequests[1].messages.at(-2).content,"Partial browser fixture.");
         console.log("Chromium verified Arabic layout, tracked-change guards with a simulated Word host, and confirmed Google Picker import using simulated Google services.");
     } finally {await browser.close();}
 }

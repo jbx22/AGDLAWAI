@@ -3,12 +3,25 @@ const el = id => document.getElementById(id);
 let accessToken = null;
 const authHeaders = () => accessToken ? {Authorization:"Bearer "+accessToken} : {};
 let authenticated = false, wordReady = false, original = "", generation = 0, busy = false;
+let originalRange = null;
+function forgetSelection() {
+    const range = originalRange;
+    originalRange = null;
+    original = "";
+    if (range) {
+        // A closed document may already have released its tracked ranges.
+        void Word.run(range, async context => {
+            range.untrack();
+            await context.sync();
+        }).catch(() => {});
+    }
+}
 function refresh() {
     const allowed = el("confirm").checked && Boolean(el("excerpt").value.trim());
     el("copy").disabled = !allowed;
     el("generate").disabled = busy || !authenticated || !allowed || !el("instruction").value.trim() ||
         (el("provider").value === "openrouter" && !el("model").value.trim());
-    el("apply").disabled = busy || !wordReady || !original || el("result").hidden || !el("suggestion").value.trim();
+    el("apply").disabled = busy || !originalRange || el("result").hidden || !el("suggestion").value.trim();
     el("model-label").hidden = el("provider").value !== "openrouter";
 }
 function invalidate() {
@@ -25,7 +38,7 @@ el("confirm").addEventListener("change", () => {
 });
 el("suggestion").addEventListener("input", refresh);
 el("clear").onclick = () => {
-    original = ""; el("excerpt").value = ""; invalidate(); el("status").textContent = "تم المسح.";
+    forgetSelection(); el("excerpt").value = ""; invalidate(); el("status").textContent = "تم المسح.";
 };
 el("copy").onclick = async () => {
     try { await navigator.clipboard.writeText(el("excerpt").value); el("status").textContent = "تم النسخ."; }
@@ -94,33 +107,63 @@ if (typeof Office !== "undefined") Office.onReady(info => {
     };
     wordReady = Office.context.requirements.isSetSupported("WordApi","1.4");
     el("read").disabled = false;
-    el("read").onclick = () => Office.context.document.getSelectedDataAsync(Office.CoercionType.Text, result => {
-        original = ""; el("excerpt").value = ""; invalidate();
-        const text = result.status === Office.AsyncResultStatus.Succeeded ? String(result.value || "") : "";
-        if (!text.trim() || text.length > 16000) { el("status").textContent = "حدد بنداً بين حرف واحد و16000 حرف."; return; }
-        el("excerpt").value = original = text; el("status").textContent = "راجع المقتطف قبل إرساله.";
-    });
+    el("read").onclick = async () => {
+        forgetSelection(); el("excerpt").value = ""; invalidate();
+        const sequence = generation;
+        function showExcerpt(text) {
+            if (sequence !== generation) return false;
+            if (!text.trim() || text.length > 16000) {
+                el("status").textContent = "حدد بنداً بين حرف واحد و16000 حرف.";
+                return false;
+            }
+            el("excerpt").value = original = text;
+            el("status").textContent = "راجع المقتطف قبل إرساله.";
+            return true;
+        }
+        if (!wordReady) {
+            Office.context.document.getSelectedDataAsync(Office.CoercionType.Text, result => {
+                showExcerpt(result.status === Office.AsyncResultStatus.Succeeded ? String(result.value || "") : "");
+            });
+            return;
+        }
+        try {
+            await Word.run(async context => {
+                const range = context.document.getSelection().getRange();
+                range.load("text");
+                range.track();
+                await context.sync();
+                if (showExcerpt(range.text)) originalRange = range;
+                else { range.untrack(); await context.sync(); }
+            });
+        } catch {
+            if (sequence === generation) el("status").textContent = "تعذرت قراءة التحديد من Word.";
+        }
+    };
     refresh();
 });
 el("apply").onclick = async () => {
     if (el("apply").disabled) return;
-    const source = original, replacement = el("suggestion").value, sequence = generation;
+    const target = originalRange, source = original, replacement = el("suggestion").value, sequence = generation;
     busy = true; refresh();
     try {
-        await Word.run(async context => {
+        await Word.run(target, async context => {
             const doc = context.document;
-            const range = doc.getSelection();
-            range.load("text"); doc.load("changeTrackingMode"); await context.sync();
-            if (sequence !== generation || range.text !== source) throw Error("تغيّر التحديد. اقرأ البند مرة أخرى.");
+            const location = target.compareLocationWith(doc.getSelection());
+            target.load("text"); doc.load("changeTrackingMode"); await context.sync();
+            if (sequence !== generation || location.value !== Word.LocationRelation.equal || target.text !== source) {
+                throw Error("تغيّر التحديد. اقرأ البند مرة أخرى.");
+            }
             if (![Word.ChangeTrackingMode.trackAll, Word.ChangeTrackingMode.trackMineOnly].includes(doc.changeTrackingMode)) throw Error("فعّل تعقّب التغييرات في Word قبل التطبيق.");
-            range.insertText(replacement, Word.InsertLocation.replace); await context.sync();
+            target.insertText(replacement, Word.InsertLocation.replace); await context.sync();
         });
-        original = ""; invalidate(); el("status").textContent = "أُدرج التعديل. يمكنك قبوله أو رفضه داخل Word.";
+        if (sequence === generation) {
+            forgetSelection(); invalidate(); el("status").textContent = "أُدرج التعديل. يمكنك قبوله أو رفضه داخل Word.";
+        }
     } catch (err) { el("status").textContent = err.message || "تعذر إدراج التعديل."; }
     finally { busy = false; refresh(); }
 };
 
 el("disconnect").onclick = async () => {
     try { await fetch("/api/word/session",{method:"DELETE",headers:authHeaders()}); }
-    finally { accessToken=null; original=""; el("excerpt").value=""; invalidate(); await checkAccount(); }
+    finally { accessToken=null; forgetSelection(); el("excerpt").value=""; invalidate(); await checkAccount(); }
 };

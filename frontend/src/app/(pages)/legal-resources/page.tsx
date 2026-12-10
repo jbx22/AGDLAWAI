@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { Wg3Handoff } from "./Wg3Handoff";
+import { TamPdfTools } from "@/app/components/shared/TamPdfTools";
 import { searchSaudiLegalSources } from "@/lib/legal/saudiSources";
 
 const sources = [
@@ -134,6 +135,10 @@ export default function LegalResourcesPage() {
 
       </section>
       <section className="rounded-xl border bg-white p-5"><h2 className="text-lg font-bold">مراجعة محامٍ مرخص</h2><p className="mt-2 text-sm text-gray-600">اختر محامياً وتحقق من ترخيصه عبر ناجز. لا نقدم حالياً خدمة حجز مدفوعة أو مشاركة تلقائية للمستندات.</p><a href={sources[1].href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center rounded-lg border px-4 font-bold">البحث عن محامٍ مرخص</a></section>
+      <section className="rounded-xl border bg-white p-5" aria-labelledby="tam-pdf">
+        <h2 id="tam-pdf" className="text-lg font-bold">أدوات تام PDF للعقود</h2>
+        <TamPdfTools />
+      </section>
       <Wg3Handoff />
     </div>
   </div>

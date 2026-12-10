@@ -9,7 +9,7 @@ import { saudiLegalContext } from "./legal/saudiSources";
 import { NextResponse } from "next/server";
 import { db, serverQueries } from "@/db";
 import { chatMessages } from "@/db/schema";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { requireAuth, type AuthUser } from "@/app/api/auth-helpers";
 import {
@@ -258,11 +258,14 @@ export async function streamAssistantChat(
     if (existing.length) return {ok:false as const,status:409,detail:"This turn is already recorded or another turn is running."};
     const reservation = await reserveChatCredit(authUser.userId,model,apiKeys,tx);
     if (!reservation.ok) return reservation;
+    const [previousAssistant] = await tx.select({ content: chatMessages.content }).from(chatMessages)
+      .where(and(eq(chatMessages.chat_id, activeChatId), eq(chatMessages.role, "assistant")))
+      .orderBy(desc(chatMessages.created_at)).limit(1);
     if (lastUser) await tx.insert(chatMessages).values({chat_id:activeChatId,role:"user",
       content:lastUser.content,files:lastUser.files ?? null,created_at:sql`clock_timestamp()`});
     const [row] = await tx.insert(chatMessages).values({chat_id:activeChatId,role:"assistant",content:[],
       generation_state:"running",generation_updated_at:new Date(),request_id:requestId,created_at:sql`clock_timestamp()`}).returning({id:chatMessages.id});
-    return {ok:true as const,id:row.id};
+    return {ok:true as const,id:row.id,previousContent:previousAssistant?.content};
   });
   if (!claim.ok) return NextResponse.json({detail:claim.detail},{status:claim.status});
   const lease = and(eq(chatMessages.id,claim.id),eq(chatMessages.generation_state,"running"));
@@ -320,12 +323,7 @@ export async function streamAssistantChat(
             filename: info.filename,
           })
         );
-        const enrichedMessages = await enrichWithPriorEvents(
-          messages,
-          chatId,
-          serverQueries,
-          docIndex
-        );
+        const enrichedMessages = enrichWithPriorEvents(messages, claim.previousContent, docIndex);
         const apiMessages = buildMessages(enrichedMessages, docAvailability, saudiLegalContext(lastUser?.content));
 
         const { fullText, events, citations } = await runLLMStream({

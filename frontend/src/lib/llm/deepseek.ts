@@ -1,5 +1,6 @@
 import { completedClause, ollamaEndpoint } from "../clauseReview";
 import { providerForModel } from "./models";
+import { readChatCompletionEvents } from "./completionStream";
 import type { UserApiKeys } from "./types";
 import { recordProviderUsage } from "./usage";
 import type {
@@ -54,8 +55,10 @@ function trackUsage(model: string, key: string | null | undefined, usage: DeepSe
 }
 
 type ChatStreamEvent = {
+    error?: unknown;
     usage?: DeepSeekUsage | null;
     choices?: {
+        finish_reason?: string | null;
         delta?: {
             content?: string | null;
             reasoning_content?: string | null;
@@ -98,31 +101,6 @@ function toMessages(systemPrompt: string, messages: LlmMessage[]): ChatCompletio
         out.push({ role: message.role, content: message.content });
     }
     return out;
-}
-
-function extractSseJson(buffer: string): { events: unknown[]; rest: string } {
-    const events: unknown[] = [];
-    const chunks = buffer.split(/\n\n/);
-    const rest = chunks.pop() ?? "";
-
-    for (const chunk of chunks) {
-        const dataLines = chunk
-            .split("\n")
-            .map((line) => line.trim())
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trim());
-
-        for (const data of dataLines) {
-            if (!data || data === "[DONE]") continue;
-            try {
-                events.push(JSON.parse(data));
-            } catch {
-                // Leave malformed partial events buffered for the next read.
-            }
-        }
-    }
-
-    return { events, rest };
 }
 
 function parseToolCall(call: ChatToolCall): NormalizedToolCall {
@@ -229,7 +207,6 @@ export async function streamDeepSeek(
     const upstream = connection(model,apiKeys);
     const messages = toMessages(systemPrompt, params.messages);
     let fullText = "";
-    const hasTools = tools.length > 0;
 
     for (let iter = 0; iter < maxIter; iter++) {
         const response = await createChatCompletion({
@@ -242,60 +219,45 @@ export async function streamDeepSeek(
         });
         if (!response.body) throw new Error("DeepSeek response had no body");
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         const accumulator = createToolAccumulator();
-        let buffer = "";
-        let pendingText = "";
+        let turnText = "";
         let sawReasoning = false;
 
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+        for await (const event of readChatCompletionEvents<ChatStreamEvent>(response.body)) {
+            if (event.usage) trackUsage(model, upstream.key, event.usage);
+            const choice = event.choices?.[0];
+            if (event.error || (choice?.finish_reason && !["stop", "tool_calls"].includes(choice.finish_reason))) {
+                throw new Error("Model stream was interrupted");
+            }
+            const delta = choice?.delta;
+            if (!delta) continue;
 
-            buffer += decoder.decode(value, { stream: true });
-            const extracted = extractSseJson(buffer);
-            buffer = extracted.rest;
+            if (typeof delta.reasoning_content === "string") {
+                sawReasoning = true;
+                callbacks.onReasoningDelta?.(delta.reasoning_content);
+            }
 
-            for (const event of extracted.events as ChatStreamEvent[]) {
-                if (event.usage) trackUsage(model, upstream.key, event.usage);
-                const delta = event.choices?.[0]?.delta;
-                if (!delta) continue;
+            if (typeof delta.content === "string") {
+                turnText += delta.content;
+                callbacks.onContentDelta?.(delta.content);
+            }
 
-                if (typeof delta.reasoning_content === "string") {
-                    sawReasoning = true;
-                    callbacks.onReasoningDelta?.(delta.reasoning_content);
-                }
-
-                if (typeof delta.content === "string") {
-                    if (hasTools) {
-                        pendingText += delta.content;
-                    } else {
-                        fullText += delta.content;
-                        callbacks.onContentDelta?.(delta.content);
-                    }
-                }
-
-                for (const toolDelta of delta.tool_calls ?? []) {
-                    accumulator.add(toolDelta, callbacks.onToolCallStart);
-                }
+            for (const toolDelta of delta.tool_calls ?? []) {
+                accumulator.add(toolDelta, callbacks.onToolCallStart);
             }
         }
 
         if (sawReasoning) callbacks.onReasoningBlockEnd?.();
 
+        fullText += turnText;
         const toolCalls = accumulator.list();
         if (!toolCalls.length || !runTools) {
-            if (pendingText) {
-                fullText += pendingText;
-                callbacks.onContentDelta?.(pendingText);
-            }
             break;
         }
 
         messages.push({
             role: "assistant",
-            content: pendingText || null,
+            content: turnText || null,
             tool_calls: toolCalls,
         });
         const results = await runTools(toolCalls.map(parseToolCall));

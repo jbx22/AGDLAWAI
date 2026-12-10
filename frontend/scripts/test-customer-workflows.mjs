@@ -11,6 +11,7 @@ const sql = postgres(dsn.toString(),{max:2,prepare:false});
 const origin = "http://127.0.0.1:3411";
 const password = randomBytes(18).toString("hex");
 let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
+let priorToolActivity = false;
 const localModel = createServer(async(req,res) => {
     const chunks = [];
     for await(const chunk of req) chunks.push(chunk);
@@ -24,6 +25,14 @@ const localModel = createServer(async(req,res) => {
         let delta = {content:"Synthetic streaming answer."};
         const call=(name,input)=>({tool_calls:[{index:0,id:randomUUID(),type:"function",function:{name,arguments:JSON.stringify(input)}}]});
         const last=data.messages.at(-1);
+        if (last.content?.includes("Summarize the synthetic clause.")) {
+            priorToolActivity = data.messages.some(message => message.role === "assistant" &&
+                message.content?.includes('read_document → "Prior fixture.docx"'));
+        }
+        if (last.content?.includes("interrupt-stream-fixture")) {
+            res.end("data: "+JSON.stringify({choices:[{delta:{content:"Partial synthetic answer."}}]})+"\r\n\r\n");
+            return;
+        }
         if(names.includes("delegate_document_review")) {
             if(last.role !== "tool") delta=call("delegate_document_review",{task:"Check the synthetic text",documents:["doc-0"]});
             else parentReceivedBrief=last.content.includes("Verified fixture brief");
@@ -100,6 +109,8 @@ try {
     assert.equal((await owner.request("/api/review-jobs",json("PATCH",{id,action:"cancel"}))).status,200);
     const [chat]=await sql`insert into chats(user_id,title) values(${owner.user.id},'Fixture chat') returning id`;
     await sql`insert into chat_messages(chat_id,role,content) values(${chat.id},'user','"Fixture"'::jsonb)`;
+    await sql`insert into chat_messages(chat_id,role,content) values(${chat.id},'assistant',
+        ${sql.json([{type:"doc_read",filename:"Prior fixture.docx"}])})`;
     const verifier=randomBytes(32).toString("base64url"), challenge=createHash("sha256").update(verifier).digest("base64url");
     const consent=await owner.request("/api/word/session",json("POST",{action:"authorize",challenge}));
     assert.equal(consent.status,200);
@@ -114,24 +125,37 @@ try {
     assert.equal((await fetch(origin+"/api/review-jobs",scoped)).status,401);
     assert.equal((await fetch(origin+"/api/word/session",{...scoped,method:"DELETE"})).status,200);
     assert.equal((await fetch(origin+"/api/clause-review",scoped)).status,401);
-    const prompt={model:"ollama-local",chat_id:chat.id,request_id:randomUUID(),messages:[{role:"user",content:"Summarize the synthetic clause."}]};
+    const prompt={model:"ollama-local",chat_id:chat.id,request_id:randomUUID(),messages:[
+        {role:"user",content:"Fixture"},{role:"assistant",content:""},{role:"user",content:"Summarize the synthetic clause."}]};
     const stream=await owner.request("/api/chat",json("POST",prompt));
     assert.equal(stream.status,200);
     const output=await stream.text();
     const deltas=output.split("\n").filter(line=>line.startsWith("data: {")).map(line=>JSON.parse(line.slice(6)));
     assert.equal(deltas.filter(event=>event.type==="content_delta").map(event=>event.text).join(""),"Synthetic streaming answer.");
     assert.match(output,/\[DONE\]/);
+    assert.ok(priorToolActivity,"The follow-up sees the preceding assistant turn's document activity");
     assert.equal((await owner.request("/api/chat",json("POST",prompt))).status,409);
     const [saved]=await sql`select generation_state from chat_messages where request_id=${prompt.request_id}`;
     assert.equal(saved.generation_state,"completed");
     const path="/api/chat/"+chat.id;
     assert.equal((await other.request(path,{method:"DELETE"})).status,404);
-    assert.equal((await (await owner.request(path)).json()).messages.length,3);
-    assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
-    assert.equal((await owner.request(path)).status,404);
+    assert.equal((await (await owner.request(path)).json()).messages.length,4);
+    const partial=await other.request("/api/chat",json("POST",{
+        model:"ollama-local",messages:[{role:"user",content:"interrupt-stream-fixture"}]}));
+    assert.equal(partial.status,200);
+    const interruptedOutput=await partial.text();
+    assert.doesNotMatch(interruptedOutput,/\[DONE\]/);
+    const interruptedEvents=interruptedOutput.split("\n").filter(line=>line.startsWith("data: {")).map(line=>JSON.parse(line.slice(6)));
+    assert.equal(interruptedEvents.at(-1).type,"error");
+    const partialChatId=interruptedEvents.find(event=>event.type==="chat_id").chatId;
+    const restored=await (await other.request("/api/chat/"+partialChatId)).json();
+    assert.equal(restored.generation,"interrupted");
+    assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
     const {exerciseUI}=await import("./test-integration-ui.mjs");
-    await exerciseUI(origin,owner.cookies,project.id);
+    await exerciseUI(origin,owner.cookies,project.id,chat.id);
+    assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
+    assert.equal((await owner.request(path)).status,404);
     const team=await owner.request("/api/projects/"+project.id+"/chat",json("POST",{
         model:"ollama-local",messages:[{role:"user",content:"/review-team Check the synthetic fixture"}]}));
     assert.equal(team.status,200);

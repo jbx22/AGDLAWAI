@@ -46,6 +46,7 @@ import type {
     TabularReview,
 } from "@/app/components/shared/types";
 import { ToolbarTabs } from "@/app/components/shared/ToolbarTabs";
+import { TamPdfTools } from "@/app/components/shared/TamPdfTools";
 import {
     closeRowActionMenus,
     RowActionMenuItems,
@@ -1279,6 +1280,12 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                 }
             />
 
+            {tab === "documents" && (
+                <details dir="rtl" className="shrink-0 border-b px-4 py-1 md:px-10">
+                    <summary className="w-fit cursor-pointer py-3 text-sm font-medium">أدوات تام PDF للعقود</summary>
+                    <div className="pb-3"><TamPdfTools /></div>
+                </details>
+            )}
             {/* Table content */}
             <div className="w-full flex-1 min-h-0 overflow-x-auto">
             <div className="min-w-max flex min-h-full flex-col">
