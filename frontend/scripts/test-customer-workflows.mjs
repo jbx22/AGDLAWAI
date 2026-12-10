@@ -161,7 +161,7 @@ try {
     assert.equal(restored.generation,"interrupted");
     assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
-    const {exerciseUI}=await import("./test-integration-ui.mjs");
+    const {exerciseUI,exerciseProjectWorkflowUI}=await import("./test-integration-ui.mjs");
     await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql,{email:owner.email,password});
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
@@ -209,6 +209,7 @@ try {
     assert.equal(status.invoices[0].reference,invoiceId);
     assert.equal(status.status,"active");
     assert.deepEqual((await (await other.request("/api/billing/status")).json()).invoices,[]);
+    await exerciseProjectWorkflowUI(origin, owner.cookies, project.id);
     for (const template of BUILT_IN_WORKFLOWS) {
         if (template.type === "tabular") {
             const response = await owner.request("/api/tabular-review", json("POST", {
