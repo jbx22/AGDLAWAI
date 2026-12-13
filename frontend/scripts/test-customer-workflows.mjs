@@ -16,6 +16,15 @@ let providerCalls = 0, reviewerRead = false, parentReceivedBrief = false;
 let priorToolActivity = false;
 const receivedWorkflowPrompts = new Set();
 const deliveredCodes = new Map();
+const reminderEmails = [];
+const workerSecret = randomBytes(32).toString("hex");
+const remind = async () => {
+    const result = await fetch(origin + "/api/internal/renewal-reminders", {
+        method: "POST", headers: { Authorization: "Bearer " + workerSecret },
+    });
+    assert.equal(result.status, 200);
+    return (await result.json()).sent;
+};
 const localModel = createServer(async(req,res) => {
     const chunks = [];
     for await(const chunk of req) chunks.push(chunk);
@@ -24,6 +33,11 @@ const localModel = createServer(async(req,res) => {
         assert.equal(req.headers.authorization, "Bearer fixture-mail");
         const email = Array.isArray(data.to) ? data.to[0] : data.to;
         assert.ok(email.endsWith("@example.invalid"));
+        if (data.html?.includes("تجديد الاشتراك")) {
+            reminderEmails.push({ email, ...data });
+            res.writeHead(200, { "content-type": "application/json" });
+            return res.end(JSON.stringify({ id: randomUUID() }));
+        }
         const code = /Your verification code is (\d{6})/.exec(data.text)?.[1];
         assert.ok(code);
         deliveredCodes.set(email, code);
@@ -72,7 +86,7 @@ const server = spawn(process.execPath,["--import","./scripts/fixtures/google-dis
     ...process.env,MOYASAR_SECRET_KEY:"fixture-only",NEXT_PUBLIC_APP_URL:origin,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
     AGD_VERIFIED_TRIAL_ENABLED:"true", AGD_SMTP_HOST:"", CONTACT_FROM_EMAIL:"verify@example.invalid",
     RESEND_API_KEY:"fixture-mail", RESEND_BASE_URL:"http://127.0.0.1:"+localModel.address().port,
-    AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:randomBytes(32).toString("hex"),
+    AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:workerSecret,
     AUTH_GOOGLE_ID:google.clientId,AUTH_GOOGLE_SECRET:google.clientSecret,AGD_TEST_GOOGLE_ORIGIN:google.origin,
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
     AGD_OLLAMA_URL:"http://127.0.0.1:"+localModel.address().port,AGD_OLLAMA_MODEL:"ci-model"
@@ -276,11 +290,27 @@ try {
         assert.equal((await settle()).status, 200);
         assert.equal((await settle()).status, 200);
         const extended = await billing();
+        assert.equal((await fetch(origin + "/api/internal/renewal-reminders", {method:"POST"})).status, 404);
+        await sql`update users set email_verified_at = now() where id = ${buyer.user.id}`;
+        await sql`update subscriptions set current_period_end = now() + interval '7 days' where provider_invoice_id = ${id}`;
+        assert.equal(await remind(), 0); // superseded invoice
+        for (const days of [7, 1]) {
+            await sql`update subscriptions set current_period_end = now() + ${days}::integer * interval '1 day' where provider_invoice_id = ${renewalId}`;
+            const counts = await Promise.all([remind(), remind()]);
+            assert.equal(counts[0] + counts[1], 1);
+            assert.equal(await remind(), 0);
+            const message = reminderEmails.at(-1);
+            assert.equal(message.email, buyer.email);
+            assert.ok(message.html.includes('/en/subscription?plan=' + plan));
+            assert.ok(message.html.includes('agdlawai.com/subscription?plan=' + plan));
+            assert.ok(message.subject.includes(days === 7 ? "7 days" : "24 hours"));
+        }
         assert.equal(extended.currentPeriodEnd, "2099-02-28T10:00:00.000Z");
         assert.equal(extended.invoices.length, 2);
         assert.equal((await account()).creditsRemaining, limit - 1);
         await sql`update subscriptions set current_period_end = now() where user_id = ${buyer.user.id}`;
         const expired = await account();
+        assert.equal(await remind(), 0);
         assert.equal(expired.tier, "Explorer");
         assert.equal(expired.monthlyAiLimit, 2);
         assert.equal(expired.creditsRemaining, 2);
