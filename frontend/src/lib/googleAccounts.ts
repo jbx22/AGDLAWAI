@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { trialChallenges, userProfiles, users } from "@/db/schema";
+import { DEFAULT_TABULAR_MODEL } from "./llm/models";
 import type { googleIdentity } from "./googleIdentity";
 
 type GoogleIdentity = NonNullable<ReturnType<typeof googleIdentity>>;
@@ -11,12 +12,19 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Si
   try {
     return await db.transaction(async tx => {
       const now = new Date();
+      // Google has verified the identity. Mailbox authority remains a separate check for privileged actions.
+      const enroll = process.env.AGD_VERIFIED_TRIAL_ENABLED === "true";
       const [created] = await tx.insert(users).values({
         google_subject: identity.subject, email: identity.email, display_name: identity.name,
         email_verified_at: identity.authoritativeEmail ? now : null,
       }).onConflictDoNothing().returning(accountFields);
       if (created) {
-        await tx.insert(userProfiles).values({ user_id: created.id, display_name: created.name });
+        await tx.insert(userProfiles).values({
+          user_id: created.id, display_name: created.name,
+          tier: enroll ? "Explorer" : "Free",
+          tabular_model: DEFAULT_TABULAR_MODEL,
+          credits_reset_date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+        });
         return created;
       }
 
@@ -27,13 +35,20 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Si
       // Email alone never links a Google identity to an existing account.
       if (!existing) return "notLinked";
       if (existing.status !== "active") return "denied";
-      if (existing.email !== identity.email) {
-        // A pending code belongs to the previous address. Serialize with trial verification.
+      if (existing.email !== identity.email || enroll) {
+        // Serialize with email verification and discard any obsolete challenge.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"trial:" + existing.id}))`);
+        if (enroll) {
+          await tx.update(userProfiles).set({ tier: "Explorer", updated_at: now })
+            .where(and(eq(userProfiles.user_id, existing.id), eq(userProfiles.tier, "Free"),
+              eq(userProfiles.account_status, "active")));
+        }
+        await tx.delete(trialChallenges).where(eq(trialChallenges.user_id, existing.id));
+      }
+      if (existing.email !== identity.email) {
         await tx.update(users).set({ email: identity.email, updated_at: now,
           email_verified_at: identity.authoritativeEmail ? now : null,
         }).where(eq(users.id, existing.id));
-        await tx.delete(trialChallenges).where(eq(trialChallenges.user_id, existing.id));
       } else if (identity.authoritativeEmail && !existing.verifiedAt) {
         await tx.update(users).set({ email_verified_at: now, updated_at: now })
           .where(and(eq(users.id, existing.id), eq(users.email, identity.email)));
