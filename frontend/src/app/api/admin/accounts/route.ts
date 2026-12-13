@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { serverQueries } from "@/db";
 import { createAccount } from "@/lib/accounts";
 import { validPassword } from "@/lib/accountPasswords";
-import { adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
+import { requireAdminOrigin, adminIp, requireSuperAdmin, writeAdminLog } from "@/lib/admin";
 import { errorToResponse } from "@/lib/http-error";
 
 const ADMIN_ROLES = new Set(["admin", "super_admin"]);
@@ -52,6 +52,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    requireAdminOrigin(req);
     const actor = await requireSuperAdmin();
     const body = await req.json();
     const email = String(body.email ?? "").trim().toLowerCase();
