@@ -6,6 +6,7 @@
  */
 
 import { serverQueries } from "@/db";
+import type { Session } from "next-auth";
 import { auth } from "@/lib/auth";
 import { jsonHttpError } from "@/lib/http-error";
 
@@ -48,8 +49,8 @@ export function isAdminRole(
   return role === "admin" || role === "super_admin";
 }
 
-export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
-  const session = await auth();
+export async function getAdminPrincipal(currentSession?: Session): Promise<AdminPrincipal | null> {
+  const session = currentSession ?? await auth();
   const userId = (session?.user?.id as string | undefined) ?? "";
   const email = ((session?.user?.email as string | undefined) ?? "").toLowerCase();
   if (!userId || !email) return null;
@@ -78,6 +79,14 @@ export async function getAdminPrincipal(): Promise<AdminPrincipal | null> {
 
   if (!isAdminRole(role)) return null;
   return { userId, email, role };
+}
+
+export function requireAdminOrigin(request: Request) {
+  const expected = new URL(process.env.AUTH_URL || "https://agdlawai.com").origin;
+  const site = request.headers.get("sec-fetch-site");
+  if (request.headers.get("origin") !== expected || (site && site !== "same-origin")) {
+    throw jsonHttpError("Same-origin admin request required", 403);
+  }
 }
 
 export async function requireAdmin(): Promise<AdminPrincipal> {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverQueries } from "@/db";
-import { adminIp, requireAdmin, writeAdminLog } from "@/lib/admin";
+import { envRoleForEmail, requireAdminOrigin, adminIp, requireAdmin, writeAdminLog } from "@/lib/admin";
 import { BILLING_PLANS } from "@/lib/billing/plans";
 import { errorToResponse } from "@/lib/http-error";
 
@@ -12,6 +12,7 @@ export async function PATCH(
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
+    requireAdminOrigin(req);
     const actor = await requireAdmin();
     const { userId } = await params;
     const body = await req.json();
@@ -36,7 +37,8 @@ export async function PATCH(
       .eq("user_id", userId)
       .maybeSingle();
 
-    const targetRole = targetProfile?.role ?? "user";
+    if (!targetProfile) return NextResponse.json({ detail: "Profile unavailable" }, { status: 404 });
+    const targetRole = envRoleForEmail(user.email) ?? targetProfile.role;
 
     if (
       (targetRole === "admin" || targetRole === "super_admin") &&

@@ -123,6 +123,31 @@ try {
     assert.ok(ready,"Next.js startup");
     for(const path of ["/api/clause-review","/api/integrations/drive","/api/review-jobs"]) assert.equal((await fetch(origin+path)).status,401,path);
     const owner=await signIn("Business"), other=await signIn("Business");
+    // Check permissions on every request, including changes during a session.
+    for (const path of ["/admin", "/super-admin"]) {
+        const page = await owner.request(path);
+        assert.equal(page.headers.get("location"), "/assistant");
+        assert.equal(page.headers.get("x-frame-options"), "DENY");
+        assert.match(page.headers.get("cache-control"), /no-store/);
+    }
+    assert.equal((await owner.request("/api/admin/overview")).status,403);
+    await sql`update user_profiles set role='admin' where user_id=${owner.user.id}`;
+    assert.equal((await owner.request("/admin")).status,200);
+    assert.equal((await owner.request("/super-admin")).headers.get("location"),"/assistant");
+    assert.equal((await owner.request("/api/admin/system-config")).status,403);
+    await sql`update user_profiles set role='super_admin' where user_id=${owner.user.id}`;
+    assert.equal((await owner.request("/super-admin")).status,200);
+    assert.equal((await owner.request("/api/admin/system-config")).status,200);
+    for (const [method,path] of [["POST","/api/admin/accounts"],["PATCH","/api/admin/users/"+other.user.id],
+        ["PATCH","/api/admin/accounts/"+other.user.id],["DELETE","/api/admin/accounts/"+owner.user.id]]) {
+        for (const headers of [{origin:"https://untrusted.invalid"},{origin:"null"},{"sec-fetch-site":"cross-site"}]) {
+            assert.equal((await owner.request(path,{method,headers})).status,403);
+        }
+    }
+    assert.equal((await owner.request("/api/admin/accounts/"+owner.user.id,json("PATCH",{role:"user"}))).status,400);
+    await sql`update user_profiles set role='user' where user_id=${owner.user.id}`;
+    assert.equal((await owner.request("/api/admin/system-config")).status,403);
+
     const clause={provider:"ollama",excerpt:"Synthetic payment clause",instruction:"Clarify timing",consent:true};
     assert.equal((await owner.request("/api/clause-review",json("POST",{...clause,consent:false}))).status,400);
     const revision=await owner.request("/api/clause-review",json("POST",clause));
