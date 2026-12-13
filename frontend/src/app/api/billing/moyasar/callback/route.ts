@@ -1,3 +1,4 @@
+import { sandboxAccount } from "@/lib/billing/sandbox";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { subscriptions, userProfiles } from "@/db/schema";
@@ -10,6 +11,8 @@ type MoyasarCallback = {
     amount?: number;
     currency?: string;
     metadata?: {
+        source?: string;
+        sandbox_activation?: string;
         plan_id?: string;
         user_id?: string;
         tier?: string;
@@ -30,16 +33,17 @@ function basicAuth(secretKey: string): string {
 
 async function fetchVerifiedInvoice(invoiceId: string): Promise<VerifiedInvoice | null> {
     const secretKey = process.env.MOYASAR_SECRET_KEY?.trim();
-    if (!secretKey) return null;
+    if (!secretKey || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(invoiceId)) return null;
 
     const response = await fetch(`${MOYASAR_INVOICES_URL}/${encodeURIComponent(invoiceId)}`, {
+        signal: AbortSignal.timeout(12000),
         headers: {
             Authorization: basicAuth(secretKey),
             Accept: "application/json",
         },
         cache: "no-store",
-    });
-    if (!response.ok) return null;
+    }).catch(() => null);
+    if (!response?.ok) return null;
     const invoice = (await response.json()) as VerifiedInvoice;
     return invoice.id === invoiceId ? invoice : null;
 }
@@ -54,17 +58,20 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
     }
 
     const terms = paidInvoiceTerms(plan, payload.amount, payload.metadata?.monthly_ai_limit);
-    if (!terms) return false;
+    if (!terms || payload.metadata?.source !== "agd-law-ai") return false;
 
-    // Sandbox payments never grant production access or appear in paid invoice history.
-    if (process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_")) return true;
+    const sandbox = process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_");
+    // Require authorization at both checkout and settlement. Old test invoices stay inert.
+    if (sandbox && (!sandboxAccount(userId) || payload.metadata.sandbox_activation !== "yes")) return true;
+    const provider = sandbox ? "moyasar_test" : "moyasar";
 
     return db.transaction(async (tx) => {
         // Serialize callbacks for a user, including concurrent GET/POST retries.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + userId}))`);
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"chat-credit:" + userId}))`);
         const existing = await tx.select({ id: subscriptions.id })
             .from(subscriptions)
-            .where(and(eq(subscriptions.provider, "moyasar"),
+            .where(and(eq(subscriptions.provider, provider),
                 eq(subscriptions.provider_invoice_id, payload.id!)))
             .limit(1);
         if (existing.length > 0) return true;
@@ -74,6 +81,10 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         const updated = await tx.update(userProfiles)
             .set({
                 tier: plan.tier,
+                // A new tier starts with its full allowance. Renewals retain this month's usage.
+                message_credits_used: sql`case when ${userProfiles.tier} in ('Explorer', 'Free')
+                    or (${userProfiles.tier} = 'Business' and ${plan.id} = 'founder_pro')
+                    then 0 else ${userProfiles.message_credits_used} end`,
                 monthly_ai_limit: plan.id === "founder_pro"
                     ? sql`case when ${userProfiles.tier} = 'Founder Pro' then ${userProfiles.monthly_ai_limit} else ${terms.limit}::integer end`
                     : terms.limit,
@@ -85,11 +96,11 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
 
         await tx.insert(subscriptions).values({
             user_id: userId,
-            provider: "moyasar",
+            provider,
             provider_invoice_id: payload.id,
             plan_id: plan.id,
             tier: plan.tier,
-            status: "paid",
+            status: sandbox ? "test_paid" : "paid",
             amount_cents: terms.amount,
             currency: "SAR",
             current_period_end: periodEnd,
@@ -115,8 +126,15 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-    const id = req.nextUrl.searchParams.get("id") ?? undefined;
+    // Hosted checkout supplies both a payment id and an invoice_id.
+    const params = req.nextUrl.searchParams;
+    const id = params.get("invoice_id") ?? params.get("id");
     const verified = id ? await fetchVerifiedInvoice(id) : null;
     const applied = verified ? await applyPaidSubscription(verified) : false;
-    return NextResponse.redirect(new URL(`/subscription?payment=${applied && process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_") ? "test_return" : applied ? "success" : "pending"}`, process.env.AUTH_URL || req.url), 303);
+    const prefix = params.get("locale") === "en" ? "/en" : "";
+    const destination = new URL(prefix + "/subscription", process.env.AUTH_URL || req.url);
+    const sandbox = process.env.MOYASAR_SECRET_KEY?.trim().startsWith("sk_test_");
+    destination.searchParams.set("payment", applied ? (sandbox ? "test_return" : "success") : "pending");
+    if (applied && verified?.metadata?.plan_id) destination.searchParams.set("plan", verified.metadata.plan_id);
+    return NextResponse.redirect(destination, 303);
 }

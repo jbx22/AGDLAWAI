@@ -21,7 +21,7 @@ globalThis.fetch = async (input, init) => {
         assert.equal(body.currency, "SAR");
         assert.equal(body.callback_url, origin + "/api/billing/moyasar/callback");
         assert.equal(body.back_url, origin + "/en/subscription?plan=" + plan);
-        assert.equal(body.success_url, body.back_url + "&payment=pending");
+        assert.equal(body.success_url, body.callback_url + "?locale=en");
         const id = randomUUID();
         const invoice = { ...body, id, url: "https://fixture.invalid/invoices/" + id, status: "paid" };
         invoices.set(id, invoice);
