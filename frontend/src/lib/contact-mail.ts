@@ -12,7 +12,7 @@ export function verifiedExplorerEnabled() {
         (smtpConfigured() || Boolean(process.env.RESEND_API_KEY && process.env.CONTACT_FROM_EMAIL));
 }
 
-export async function deliverEmail(to: string, message: { replyTo?: string; subject: string; text: string }) {
+export async function deliverEmail(to: string, message: { replyTo?: string; subject: string; text: string; html?: string }) {
     const from = process.env.CONTACT_FROM_EMAIL;
     if (smtpConfigured()) {
         const mailer = nodemailer.createTransport({

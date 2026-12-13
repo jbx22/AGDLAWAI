@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
-import {randomUUID,timingSafeEqual,createHash} from "node:crypto";
+import {randomUUID} from "node:crypto";
+import { authorizedWorker } from "@/lib/workerAuth";
 import {db} from "@/db";
 import {contractReviewJobs as jobs,userProfiles} from "@/db/schema";
 import {and,eq,lt,asc} from "drizzle-orm";
@@ -8,9 +9,8 @@ import {getPersonalApiKeys} from "@/lib/userApiKeys";
 import {completeText,DEFAULT_MAIN_MODEL} from "@/lib/llm";
 import {reviewStagePrompt,REVIEW_STAGES} from "@/lib/reviewStages";
 export const runtime="nodejs";
-function authorized(req:Request){const secret=process.env.AGD_REVIEW_WORKER_SECRET;if(!secret||secret.length<32)return false;const digest=(s:string)=>createHash("sha256").update(s).digest();return timingSafeEqual(digest(req.headers.get("authorization")??""),digest("Bearer "+secret));}
 export async function POST(req:Request){
- if(!authorized(req))return NextResponse.json({detail:"Not found"},{status:404});
+ if(!authorizedWorker(req))return NextResponse.json({detail:"Not found"},{status:404});
  if(process.env.AGD_BACKGROUND_REVIEW_ENABLED!=="true")return NextResponse.json({enabled:false});
  try {
   // Expired in-flight work is never automatically replayed: its provider charge may be uncertain.

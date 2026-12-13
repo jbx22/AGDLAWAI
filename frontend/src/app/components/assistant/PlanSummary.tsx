@@ -1,7 +1,8 @@
 import { TIER_POLICIES } from "@/lib/billing/plans";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { renewalPath, termDate } from "@/lib/billing/renewal";
+import { useEffect, useRef, useState } from "react";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 
 const arabicPlans: Record<string, string> = {
@@ -46,6 +47,17 @@ export function PlanSummary({ noticeOnly = false }: { noticeOnly?: boolean }) {
         return () => window.clearTimeout(timer);
     }, [resetDate, reloadProfile]);
 
+    const end = Date.parse(profile?.subscriptionEnd ?? "");
+    const [now, setNow] = useState(Date.now);
+    useEffect(() => {
+        if (!Number.isFinite(end)) return;
+        const day = 86400000;
+        const next = [end - 7 * day, end - day, end].find(time => time > now);
+        if (!next) return;
+        const timer = window.setTimeout(() => setNow(Date.now()), Math.min(next - Date.now() + 100, 2147483647));
+        return () => window.clearTimeout(timer);
+    }, [end, now]);
+
     if (!profile) return null;
     const { tier, creditsRemaining, monthlyAiLimit, creditsResetDate } = profile;
     const plan = english ? tier : arabicPlans[tier] ?? tier;
@@ -71,7 +83,22 @@ export function PlanSummary({ noticeOnly = false }: { noticeOnly?: boolean }) {
             </Link>
         </aside>
     );
-    if (noticeOnly) return notice;
+    const href = renewalPath(tier, english);
+    const left = end - now;
+    const renewal = href && left > 0 && left <= 7 * 86400000 && (
+        <aside id="renewal-reminder" role="status" lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}
+            className={`my-2 flex flex-col gap-2 rounded-xl border p-3 text-start text-sm text-forest sm:flex-row sm:items-center sm:justify-between ${left <= 86400000 ? "bg-peach" : "bg-lilac"}`}>
+            <div>
+                <p className="font-bold">{left <= 86400000
+                    ? (english ? `${plan} ends within 24 hours` : `تنتهي باقة ${plan} خلال 24 ساعة`)
+                    : (english ? `${plan} expires soon` : `تنتهي باقة ${plan} قريباً`)}</p>
+                <p className="mt-1"><time dateTime={new Date(end).toISOString()}>{termDate(new Date(end), english)}</time>
+                    {english ? " (Riyadh time)" : " بتوقيت الرياض"}</p>
+            </div>
+            <Link className="action-primary shrink-0" href={href}>{english ? "Renew" : "تجديد الاشتراك"}</Link>
+        </aside>
+    );
+    if (noticeOnly) return <>{renewal}{notice}</>;
     return (
         <>
         <dl lang={english ? "en" : "ar"} aria-label={english ? "Subscription" : "الاشتراك"}
@@ -92,6 +119,7 @@ export function PlanSummary({ noticeOnly = false }: { noticeOnly?: boolean }) {
                 <dd className="mt-1 text-sm font-bold"><time dateTime={creditsResetDate}>{date}</time></dd>
             </div>
         </dl>
+        {renewal}
         {notice}
         </>
     );

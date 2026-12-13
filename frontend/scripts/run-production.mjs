@@ -100,6 +100,21 @@ async function deliverReminders() {
   }
 }
 
+let reminding = false;
+async function remindSubscribers() {
+  if (reminding) return;
+  reminding = true;
+  try {
+    const response = await fetch("http://127.0.0.1:3000/api/internal/renewal-reminders", {
+      method: "POST", headers: { Authorization: "Bearer " + process.env.AGD_REVIEW_WORKER_SECRET },
+      signal: AbortSignal.timeout(280000),
+    });
+    if (!response.ok) console.warn("Subscription reminder worker unavailable", response.status);
+  } catch { console.warn("Subscription reminder worker interrupted"); }
+  finally { reminding = false; }
+}
+const renewalScheduler = setInterval(() => void remindSubscribers(), 60000).unref();
+
 let processing = false;
 async function processReviewJobs() {
   if(processing || process.env.AGD_BACKGROUND_REVIEW_ENABLED !== "true") return;
@@ -119,6 +134,7 @@ void deliverReminders();
 const web = spawn(process.execPath, ["server.js"], { env: process.env, stdio: "inherit" });
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => web.kill(signal));
 web.on("exit", async code => {
+  clearInterval(renewalScheduler);
   clearInterval(expiryScheduler);
   clearInterval(scheduler);
   clearInterval(reviewScheduler);
