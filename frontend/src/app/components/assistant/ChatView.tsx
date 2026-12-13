@@ -4,6 +4,7 @@ import { useCallback, useState, useRef, useEffect } from "react";
 import { ArrowDown } from "lucide-react";
 import { UserMessage } from "./UserMessage";
 import { AssistantMessage } from "./AssistantMessage";
+import { PlanSummary } from "./PlanSummary";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import {
     AssistantSidePanel,
@@ -576,6 +577,7 @@ export function ChatView({
                 >
                     <div className="w-full max-w-4xl mx-auto px-4 md:px-6">
                         <div className="w-full rounded-t-[20px] bg-white">
+                            <PlanSummary noticeOnly />
                             <ChatInput
                                 ref={composer}
                                 onSubmit={handleChat}

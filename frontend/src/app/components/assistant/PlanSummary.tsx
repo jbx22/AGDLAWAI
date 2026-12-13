@@ -1,4 +1,5 @@
 import { TIER_POLICIES } from "@/lib/billing/plans";
+import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useUserProfile } from "@/contexts/UserProfileContext";
@@ -11,7 +12,8 @@ const arabicPlans: Record<string, string> = {
     Enterprise: "المؤسسات",
 };
 
-export function PlanSummary({ english }: { english: boolean }) {
+export function PlanSummary({ noticeOnly = false }: { noticeOnly?: boolean }) {
+    const { english } = useChatHistoryContext();
     const { profile, reloadProfile } = useUserProfile();
     const returning = useRef(Boolean(profile));
     const resetDate = profile?.creditsResetDate;
@@ -56,7 +58,22 @@ export function PlanSummary({ english }: { english: boolean }) {
         : monthlyAiLimit === 0 ? "0"
         : english ? `${creditsRemaining} of ${monthlyAiLimit}` : `${creditsRemaining} من ${monthlyAiLimit}`;
 
+    const exhausted = monthlyAiLimit > 0 && creditsRemaining === 0;
+    const notice = exhausted && (
+        <aside id="request-limit" tabIndex={-1} role="status" lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}
+            className="my-2 flex flex-col gap-2 rounded-xl border bg-peach p-3 text-start text-sm text-forest sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p className="font-bold">{english ? "You’ve used all your monthly AI requests." : "استخدمت جميع طلبات الذكاء الاصطناعي لهذا الشهر."}</p>
+                <p className="mt-1">{english ? "Your requests reset on " : "يتجدّد رصيدك في "}<time dateTime={creditsResetDate}>{date}</time>.</p>
+            </div>
+            <Link className="action-primary shrink-0" href={english ? "/en/subscription" : "/subscription"}>
+                {english ? "Upgrade plan" : "ترقية الباقة"}
+            </Link>
+        </aside>
+    );
+    if (noticeOnly) return notice;
     return (
+        <>
         <dl lang={english ? "en" : "ar"} aria-label={english ? "Subscription" : "الاشتراك"}
             className="mt-3 grid grid-cols-[1fr_1.2fr_1.1fr] items-center rounded-xl border bg-secondary px-1 py-3 text-center text-forest sm:px-4">
             <div className="px-1">
@@ -75,5 +92,7 @@ export function PlanSummary({ english }: { english: boolean }) {
                 <dd className="mt-1 text-sm font-bold"><time dateTime={creditsResetDate}>{date}</time></dd>
             </div>
         </dl>
+        {notice}
+        </>
     );
 }

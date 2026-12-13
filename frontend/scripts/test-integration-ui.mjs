@@ -85,9 +85,42 @@ async function exercisePasswordLogin(browser, origin, credentials) {
     }
 }
 
-export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials) {
+async function exerciseLastRequest(browser, origin, cookies) {
+    const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+    try {
+        await restoreCookies(context, cookies, origin);
+        await context.addInitScript(() => localStorage.setItem("mike.selectedModel", "ollama-local"));
+        const page = await context.newPage();
+        await page.goto(origin + "/assistant");
+        await page.locator("dl").getByText("1 من 2", { exact: true }).waitFor();
+        const notice = page.locator("#request-limit");
+        assert.equal(await notice.count(), 0);
+        await page.getByRole("button", { name: "English", exact: true }).tap();
+        const input = page.locator("textarea").first();
+        await input.fill("Summarize this synthetic clause.");
+        await input.press("Enter");
+        await page.waitForURL(url => url.pathname.startsWith("/assistant/chat/"));
+        await notice.getByText(/used all your monthly AI requests/).waitFor();
+        const profile = await (await context.request.get(origin + "/api/user/profile")).json();
+        assert.equal(profile.creditsRemaining, 0);
+        assert.equal(await notice.locator("time").getAttribute("datetime"), profile.creditsResetDate);
+        await notice.getByRole("link", { name: "Upgrade plan" }).tap();
+        await page.waitForURL(origin + "/en/subscription");
+        await page.goto(origin + "/assistant");
+        await notice.getByRole("link", { name: "ترقية الباقة" }).waitFor();
+        await input.fill("Keep this draft");
+        await input.press("Enter");
+        assert.equal(await input.inputValue(), "Keep this draft");
+        assert.equal(await notice.locator("a").getAttribute("href"), "/subscription");
+    } finally {
+        await context.close();
+    }
+}
+
+export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials,explorerCookies) {
     const browser = await launchBrowser();
     try {
+        await exerciseLastRequest(browser, origin, explorerCookies);
         await exercisePasswordLogin(browser,origin,credentials);
         await exerciseGoogleAuth(browser,origin,google,sql);
         const context=await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});

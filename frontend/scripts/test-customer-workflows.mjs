@@ -198,7 +198,7 @@ try {
     assert.deepEqual(restored.messages.at(-1).content,[{type:"content",text:"Partial synthetic answer."}]);
     const [project]=await sql`insert into projects(user_id,name) values(${owner.user.id},'Synthetic project') returning id`;
     const {exerciseUI,exerciseProjectWorkflowUI}=await import("./test-integration-ui.mjs");
-    await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql,{email:owner.email,password});
+    await exerciseUI(origin,owner.cookies,project.id,chat.id,google,sql,{email:owner.email,password},explorer.cookies);
     assert.equal((await owner.request(path,{method:"DELETE"})).status,200);
     assert.equal((await owner.request(path)).status,404);
     const team=await owner.request("/api/projects/"+project.id+"/chat",json("POST",{
