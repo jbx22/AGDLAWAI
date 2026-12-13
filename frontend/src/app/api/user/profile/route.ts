@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
         message_credits_used: userProfiles.message_credits_used,
         credits_reset_date: userProfiles.credits_reset_date,
         tier: userProfiles.tier,
+        expired_tier: sql<string | null>`(select tier from agd_expired_terms where user_id = ${userId}::uuid)`,
         term_end: sql<string | null>`(select current_period_end from agd_latest_terms
           where user_id = ${userId}::uuid and tier = user_profiles.tier and current_period_end > now())`,
         monthly_ai_limit: userProfiles.monthly_ai_limit,
@@ -101,6 +102,7 @@ export async function GET(req: NextRequest) {
       organisation: row.organisation,
       messageCreditsUsed: creditsUsed,
       subscriptionEnd: row.term_end,
+      expiredTier: row.expired_tier,
       creditsResetDate: due ? nextReset : row.credits_reset_date,
       monthlyAiLimit: policy.monthlyAiRequests,
       creditsRemaining: Math.max(policy.monthlyAiRequests - creditsUsed, 0),

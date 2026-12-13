@@ -23,6 +23,7 @@ interface UserProfile {
     organisation: string | null;
     messageCreditsUsed: number;
     creditsResetDate: string;
+    expiredTier?: string | null;
     subscriptionEnd?: string | null;
     creditsRemaining: number;
     monthlyAiLimit: number;
