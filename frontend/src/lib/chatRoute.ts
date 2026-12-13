@@ -261,7 +261,9 @@ export async function streamAssistantChat(
       generation_state:"running",generation_updated_at:new Date(),request_id:requestId,created_at:sql`clock_timestamp()`}).returning({id:chatMessages.id});
     return {ok:true as const,id:row.id,previousContent:previousAssistant?.content};
   });
-  if (!claim.ok) return NextResponse.json({detail:claim.detail},{status:claim.status});
+  if (!claim.ok) return NextResponse.json({
+    detail: claim.detail, code: "code" in claim ? claim.code : undefined,
+  }, { status: claim.status });
   const lease = and(eq(chatMessages.id,claim.id),eq(chatMessages.generation_state,"running"));
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

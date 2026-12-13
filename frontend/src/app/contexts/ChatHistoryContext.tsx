@@ -19,6 +19,8 @@ import {
 import type { MikeChat, MikeMessage } from "@/app/components/shared/types";
 
 interface ChatHistoryContextType {
+    english: boolean;
+    setEnglish: React.Dispatch<React.SetStateAction<boolean>>;
     chats: MikeChat[] | null;
     hasMoreChats: boolean;
     currentChatId: string | null;
@@ -46,6 +48,7 @@ const CHAT_LIMIT_INCREMENT = 10;
 
 export function ChatHistoryProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
+    const [english, setEnglish] = useState(false);
     const [chats, setChats] = useState<MikeChat[] | null>(null);
     const [chatLimit, setChatLimit] = useState(INITIAL_CHAT_LIMIT);
     const [hasMoreChats, setHasMoreChats] = useState(false);
@@ -169,6 +172,8 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
 
     const value = useMemo(
         () => ({
+            english,
+            setEnglish,
             chats,
             hasMoreChats,
             currentChatId,
@@ -183,6 +188,7 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
             deleteChat: deleteChatFn,
         }),
         [
+            english,
             chats,
             hasMoreChats,
             currentChatId,

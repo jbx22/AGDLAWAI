@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { streamChat, streamProjectChat } from "@/app/lib/mikeApi";
+import { useUserProfile } from "@/contexts/UserProfileContext";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
 import { useGenerateChatTitle } from "./useGenerateChatTitle";
 import type {
@@ -30,6 +31,7 @@ export function useAssistantChat({
     projectId,
 }: UseAssistantChatOptions = {}) {
     const router = useRouter();
+    const { reloadProfile } = useUserProfile();
     const {
         replaceChatId,
         loadChats,
@@ -375,10 +377,22 @@ export function useAssistantChat({
                   }));
 
             if (!response.ok) {
+                if (response.status === 402) {
+                    const problem = await response.clone().json().catch(() => null);
+                    if (problem?.code === "monthly_limit") {
+                        await reloadProfile();
+                        setMessages(newMessages);
+                        setIsResponseLoading(false);
+                        setIsLoadingCitations(false);
+                        return null;
+                    }
+                }
                 const errText = await response.text();
                 throw new Error(`HTTP ${response.status}: ${errText}`);
             }
 
+            // The server reserved this turn before starting the stream.
+            void reloadProfile();
             const reader = response.body?.getReader();
             if (!reader) throw new Error("No response body");
 

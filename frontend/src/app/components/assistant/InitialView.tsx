@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
 import { PlanSummary } from "./PlanSummary";
 import { ExplorerActivation } from "@/components/explorer-activation";
 import { WorkspaceResourceLinks } from "@/app/components/shared/WorkspaceResourceLinks";
@@ -22,7 +23,7 @@ export function InitialView({ onSubmit }: InitialViewProps) {
     const { profile } = useUserProfile();
     const [projectModalOpen, setProjectModalOpen] = useState(false);
     const input = useRef<ChatInputHandle>(null);
-    const [english,setEnglish] = useState(false);
+    const { english, setEnglish } = useChatHistoryContext();
     const [selected,setSelected] = useState<string|null>(null);
     const [party,setParty] = useState("");
     const [jurisdiction,setJurisdiction] = useState("");
@@ -58,7 +59,7 @@ export function InitialView({ onSubmit }: InitialViewProps) {
                 </header>
                 <ExplorerActivation english={english} inWorkspace />
                 <div dir={english?"ltr":"rtl"} className="mb-4"><div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{english?"How can we help today?":"كيف يمكننا مساعدتك اليوم؟"}</h2><button type="button" onClick={()=>setEnglish(v=>!v)} className="min-h-11 rounded-lg border px-3 text-sm">{english?"العربية":"English"}</button></div><p className="mt-1 text-xs text-slate-600">{username}</p>
-                    <PlanSummary english={english} />
+                    <PlanSummary />
                     <div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="text-sm">{english?"Your party / role":"صفتك أو طرفك في العقد"}<input value={party} maxLength={150} onChange={e=>setParty(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3" /></label><label className="text-sm">{english?"Governing law / jurisdiction":"النظام الحاكم / الاختصاص"}<input value={jurisdiction} maxLength={150} onChange={e=>setJurisdiction(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border px-3"/></label></div></div>
                 <section aria-label={english?"Contract tools":"أدوات العقود"} dir={english?"ltr":"rtl"} className="contract-actions mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {LEGAL_QUICK_ACTIONS.map((action) => (

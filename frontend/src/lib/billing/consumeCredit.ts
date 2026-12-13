@@ -39,7 +39,7 @@ export async function reserveModelAllowance(userId: string, ownKey: boolean, tra
         const reset = profile.credits_reset_date <= now;
         const used = reset ? 0 : profile.message_credits_used;
         if (used >= policy.monthlyAiRequests) {
-            return { ok: false as const, status: 402, detail: "Monthly AI request limit reached." };
+            return { ok: false as const, status: 402, code: "monthly_limit", detail: "Monthly AI request limit reached." };
         }
         await tx.update(userProfiles).set({
             message_credits_used: used + 1,

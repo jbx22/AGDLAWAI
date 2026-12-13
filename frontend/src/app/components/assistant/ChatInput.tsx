@@ -127,6 +127,14 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     const handleSubmit = () => {
         const query = value.trim();
         if (!query || isLoading) return;
+        const provider = getModelProvider(model);
+        if (profile && profile.monthlyAiLimit > 0 && profile.creditsRemaining === 0 &&
+            (provider === "deepseek" || provider === "ollama") && apiKeys?.[provider]?.source !== "user") {
+            const notice = document.getElementById("request-limit");
+            notice?.focus({ preventScroll: true });
+            notice?.scrollIntoView({ block: "nearest" });
+            return;
+        }
         if (apiKeys && !isModelAvailable(model, apiKeys, profile?.tier)) {
             setApiKeyModalProvider(getModelProvider(model));
             return;
