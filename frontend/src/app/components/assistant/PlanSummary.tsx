@@ -83,9 +83,21 @@ export function PlanSummary({ noticeOnly = false }: { noticeOnly?: boolean }) {
             </Link>
         </aside>
     );
-    const href = renewalPath(tier, english);
+    const expired = tier === "Explorer" && profile.expiredTier;
+    const href = renewalPath(expired || tier, english);
     const left = end - now;
-    const renewal = href && left > 0 && left <= 7 * 86400000 && (
+    const renewal = href && expired ? (
+        <aside id="expiration-notice" role="status" lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}
+            className="my-2 flex flex-col gap-2 rounded-xl border bg-lilac p-3 text-start text-sm text-forest sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p className="font-bold">{english ? `Your ${expired} subscription expired` : `انتهى اشتراكك في باقة ${arabicPlans[expired]}`}</p>
+                <p className="mt-1">{english
+                    ? "You’re back on free Explorer with 2 AI requests per month."
+                    : "عدت إلى باقة المستكشف المجانية التي تشمل طلبين للذكاء الاصطناعي شهرياً."}</p>
+            </div>
+            <Link className="action-primary shrink-0" href={href}>{english ? "Renew" : "تجديد الاشتراك"}</Link>
+        </aside>
+    ) : href && left > 0 && left <= 7 * 86400000 && (
         <aside id="renewal-reminder" role="status" lang={english ? "en" : "ar"} dir={english ? "ltr" : "rtl"}
             className={`my-2 flex flex-col gap-2 rounded-xl border p-3 text-start text-sm text-forest sm:flex-row sm:items-center sm:justify-between ${left <= 86400000 ? "bg-peach" : "bg-lilac"}`}>
             <div>

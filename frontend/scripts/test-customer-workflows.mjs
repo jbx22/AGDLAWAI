@@ -309,8 +309,19 @@ try {
         assert.equal(extended.invoices.length, 2);
         assert.equal((await account()).creditsRemaining, limit - 1);
         await sql`update subscriptions set current_period_end = now() where user_id = ${buyer.user.id}`;
+        assert.equal(await remind(), 0); // no notification until the tier actually changes
         const expired = await account();
+        assert.equal(expired.expiredTier, tier);
+        const deliveries = await Promise.all([remind(), remind()]);
+        assert.equal(deliveries[0] + deliveries[1], 1);
         assert.equal(await remind(), 0);
+        const expiryMail = reminderEmails.at(-1);
+        assert.equal(expiryMail.email, buyer.email);
+        assert.ok(expiryMail.subject.includes(tier + " subscription expired"));
+        assert.ok(expiryMail.text.includes("free Explorer with 2 AI requests per month"));
+        assert.ok(expiryMail.html.includes("عدت إلى باقة المستكشف المجانية"));
+        assert.ok(expiryMail.html.includes('/en/subscription?plan=' + plan));
+        assert.ok(expiryMail.html.includes('agdlawai.com/subscription?plan=' + plan));
         assert.equal(expired.tier, "Explorer");
         assert.equal(expired.monthlyAiLimit, 2);
         assert.equal(expired.creditsRemaining, 2);
@@ -320,6 +331,15 @@ try {
         await settle();
         assert.equal((await account()).creditsRemaining, 1);
         assert.equal((await billing()).invoices.length, 2);
+        assert.equal(await remind(), 0);
+        const rejoin = await buyer.request("/api/billing/moyasar/checkout", {
+            method: "POST", body: new URLSearchParams({ plan, locale: "en" }),
+        });
+        const newId = new URL(rejoin.headers.get("location")).pathname.split("/").pop();
+        await buyer.request("/api/billing/moyasar/callback", json("POST", { id: newId }));
+        assert.equal((await account()).expiredTier, null);
+        assert.equal((await account()).tier, tier);
+        assert.equal(await remind(), 0);
     }
     async function purchaseFounder(customer) {
         const invoice = await customer.request("/api/billing/moyasar/checkout", {
