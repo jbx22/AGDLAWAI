@@ -36,7 +36,14 @@ export async function GET() {
     const subs = allSubs ?? [];
     const paidSubs = subs.filter((s) => s.status === "paid");
     const pendingSubs = subs.filter((s) => s.status === "pending");
-    const activeSubs = subs.filter((s) => s.status === "paid" || s.status === "active");
+    const latestByUser = new Map<string, (typeof subs)[number]>();
+    for (const sub of subs) {
+      if (sub.status !== "paid" && sub.status !== "active") continue;
+      const prior = latestByUser.get(sub.user_id);
+      if (!prior || sub.created_at > prior.created_at) latestByUser.set(sub.user_id, sub);
+    }
+    const activeSubs = [...latestByUser.values()].filter(s =>
+      !s.current_period_end || new Date(s.current_period_end).getTime() > Date.now());
 
     const totalRevenueCents = paidSubs.reduce((sum, s) => sum + numberValue(s.amount_cents), 0);
 

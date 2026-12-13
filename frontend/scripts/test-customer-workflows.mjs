@@ -264,7 +264,32 @@ try {
         const retry = await buyer.request("/api/billing/moyasar/callback", json("POST", { id }));
         assert.equal(retry.status, 200);
         assert.equal((await (await buyer.request("/api/user/profile")).json()).creditsRemaining, limit - 1);
-        assert.equal((await (await buyer.request("/api/billing/status")).json()).invoices.length, 1);
+        const billing = async () => (await buyer.request("/api/billing/status")).json();
+        const account = async () => (await buyer.request("/api/user/profile")).json();
+        assert.equal((await billing()).invoices.length, 1);
+        await sql`update subscriptions set current_period_end = '2099-01-31T10:00:00Z' where user_id = ${buyer.user.id}`;
+        const renewal = await buyer.request("/api/billing/moyasar/checkout", {
+            method: "POST", body: new URLSearchParams({ plan, locale: "en" }),
+        });
+        const renewalId = new URL(renewal.headers.get("location")).pathname.split("/").pop();
+        const settle = () => buyer.request("/api/billing/moyasar/callback", json("POST", { id: renewalId }));
+        assert.equal((await settle()).status, 200);
+        assert.equal((await settle()).status, 200);
+        const extended = await billing();
+        assert.equal(extended.currentPeriodEnd, "2099-02-28T10:00:00.000Z");
+        assert.equal(extended.invoices.length, 2);
+        assert.equal((await account()).creditsRemaining, limit - 1);
+        await sql`update subscriptions set current_period_end = now() where user_id = ${buyer.user.id}`;
+        const expired = await account();
+        assert.equal(expired.tier, "Explorer");
+        assert.equal(expired.monthlyAiLimit, 2);
+        assert.equal(expired.creditsRemaining, 2);
+        assert.equal((await billing()).status, "expired");
+        assert.equal((await billing()).plan, "explorer");
+        await sql`update user_profiles set message_credits_used = 1 where user_id = ${buyer.user.id}`;
+        await settle();
+        assert.equal((await account()).creditsRemaining, 1);
+        assert.equal((await billing()).invoices.length, 2);
     }
     async function purchaseFounder(customer) {
         const invoice = await customer.request("/api/billing/moyasar/checkout", {

@@ -76,8 +76,12 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
             .limit(1);
         if (existing.length > 0) return true;
 
-        const periodEnd = new Date();
-        periodEnd.setMonth(periodEnd.getMonth() + 1);
+        await tx.execute(sql`select agd_expire_term(${userId}::uuid)`);
+        // PostgreSQL clamps month-end dates (e.g. Jan 31 -> Feb 28) in UTC.
+        const periodEnd = sql`((greatest(clock_timestamp(), (
+            select current_period_end from agd_latest_terms
+            where user_id = ${userId}::uuid and provider = ${provider} and tier = ${plan.tier}
+        )) at time zone 'UTC') + interval '1 month') at time zone 'UTC'`;
         const updated = await tx.update(userProfiles)
             .set({
                 tier: plan.tier,
@@ -103,6 +107,7 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
             status: sandbox ? "test_paid" : "paid",
             amount_cents: terms.amount,
             currency: "SAR",
+            created_at: sql`clock_timestamp()`,
             current_period_end: periodEnd,
             metadata: { id: payload.id, status: payload.status, plan_id: plan.id, monthly_ai_limit: updated[0].limit },
         });

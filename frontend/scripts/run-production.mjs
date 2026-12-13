@@ -28,6 +28,26 @@ await sql.begin(async tx => {
   }
 });
 
+let expiring = false;
+async function expireTerms() {
+  if (expiring) return;
+  expiring = true;
+  try {
+    const due = await sql`
+      select t.user_id from agd_latest_terms t join user_profiles p on p.user_id = t.user_id
+      where t.current_period_end <= now() and p.tier = t.tier
+        and p.tier in ('Business', 'Founder Pro')
+      order by t.current_period_end limit 500`;
+    for (const { user_id } of due) await sql`select agd_expire_term(${user_id}::uuid)`;
+  } catch {
+    console.error("AGD subscription expiration failed");
+  } finally {
+    expiring = false;
+  }
+}
+const expiryScheduler = setInterval(() => void expireTerms(), 60000).unref();
+void expireTerms();
+
 let sending = false;
 async function deliverReminders() {
   if (sending || process.env.AGD_EMAIL_REMINDERS_ENABLED !== "true" ||
@@ -99,6 +119,7 @@ void deliverReminders();
 const web = spawn(process.execPath, ["server.js"], { env: process.env, stdio: "inherit" });
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => web.kill(signal));
 web.on("exit", async code => {
+  clearInterval(expiryScheduler);
   clearInterval(scheduler);
   clearInterval(reviewScheduler);
   await sql.end({ timeout: 5 });

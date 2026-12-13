@@ -192,7 +192,7 @@ const content = {
 };
 
 type Invoice = { reference: string | null; plan: string; amount: number; currency: string; date: string };
-type Billing = { sandbox: boolean; currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
+type Billing = { previousPlan: string | null; sandbox: boolean; currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
 
 export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, locale, selectedPlan, payment }: {
   checkoutEnabled: boolean; testMode: boolean; trialEnabled: boolean; locale: "ar" | "en"; selectedPlan?: string; payment?: string;
@@ -221,7 +221,7 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
       })
       .catch(() => { if (!abort.signal.aborted) setFailed(true); });
     return () => abort.abort();
-  }, [isAuthenticated, refresh]);
+  }, [isAuthenticated, refresh, profile?.tier]);
 
   const ar = locale === "ar";
   const prefix = ar ? "" : "/en";
@@ -255,6 +255,7 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
       {ordered.map(plan => {
         const isPaid = plan.id === "business" || plan.id === "founder_pro";
         const current = isAuthenticated && profile?.tier === BILLING_PLANS[plan.id].tier && !(isPaid && billing?.status === "expired");
+        const renewing = isPaid && (current || billing?.previousPlan === plan.id);
         const signupHref = prefix + "/signup?callbackUrl=" + encodeURIComponent(trialEnabled ? prefix + "/subscription?plan=explorer" : "/legal-resources");
         const loginHref = prefix + "/login?callbackUrl=" + encodeURIComponent(prefix + "/subscription?plan=" + plan.id);
         const billable = isPaid && checkoutEnabled && isAuthenticated;
@@ -263,15 +264,17 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
         const label = plan.id === "enterprise" ? (ar ? "تواصل مع المبيعات" : "Contact sales")
           : isPaid && !checkoutEnabled ? (ar ? "تواصل مع الفوترة" : "Contact billing")
           : plan.id === "explorer" ? (isAuthenticated ? (trialEnabled && profile?.tier === "Free" ? (ar ? "فعّل باقة المستكشف" : "Activate Explorer") : (ar ? "افتح الموارد المجانية" : "Open free resources")) : (ar ? "ابدأ مجاناً" : "Start free"))
+          : renewing && billable ? (testMode ? (ar ? "جرّب التجديد" : "Test renewal") : (ar ? "جدّد الاشتراك" : "Renew subscription"))
           : testMode ? (ar ? "جرّب الدفع" : "Try test checkout")
-          : billing?.status === "expired" && profile?.tier === BILLING_PLANS[plan.id].tier ? (ar ? "جدد الاشتراك" : "Renew subscription") : t.subscribe;
+          : t.subscribe;
         return <article key={plan.id} className={`flex min-w-0 flex-col rounded-2xl border p-5 ${plan.featured ? "border-[#a4bba4] bg-[#e7eee3]" : "bg-white"}`}>
           <h2 className="text-2xl font-extrabold">{plan.name}</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{plan.audience}</p>
           <p className="my-4"><strong className="text-3xl">{plan.price}</strong> <span>{plan.cadence}</span></p>
           <ul className="mb-6 flex-1 space-y-2">{plan.features.map(feature =>
             <li key={feature} className="flex items-start gap-2 text-sm leading-6"><Check size={16} className="mt-1 shrink-0" aria-hidden="true" />{feature}</li>)}</ul>
-          {current ? <p className="action-outline text-center">{t.currentBadge}</p>
+          {current && billable && <p className="mb-2 text-center font-bold">{t.currentBadge}</p>}
+          {current && !billable ? <p className="action-outline text-center">{t.currentBadge}</p>
             : authLoading || (isAuthenticated && profileLoading) ? <p className="min-h-12 animate-pulse rounded-xl bg-muted" aria-busy="true" />
             : billable ? <form action="/api/billing/moyasar/checkout" method="post" onSubmit={() => setSubmitting(plan.id)}>
                 <input type="hidden" name="plan" value={plan.id} /><input type="hidden" name="locale" value={locale} />
