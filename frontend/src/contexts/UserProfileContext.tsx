@@ -24,6 +24,7 @@ interface UserProfile {
     messageCreditsUsed: number;
     creditsResetDate: string;
     creditsRemaining: number;
+    monthlyAiLimit: number;
     tier: string;
     role: "user" | "admin" | "super_admin";
     accountStatus: "active" | "suspended" | "deleted";

@@ -131,7 +131,10 @@ try {
     const available = async () => (await (await explorer.request("/api/user/profile")).json()).creditsRemaining;
     assert.equal(await available(), 0);
     await sql`update user_profiles set credits_reset_date = now() - interval '1 day' where user_id = ${explorer.user.id}`;
-    assert.equal(await available(), 2);
+    const renewed = await (await explorer.request("/api/user/profile")).json();
+    assert.equal(renewed.creditsRemaining, 2);
+    assert.equal(renewed.monthlyAiLimit, 2);
+    assert.ok(Date.parse(renewed.creditsResetDate) > Date.now());
     assert.equal((await explorer.request("/api/clause-review", json("POST", clause))).status, 200);
     assert.equal(await available(), 1);
     const [usage]=await sql`select message_credits_used from user_profiles where user_id=${owner.user.id}`;assert.equal(usage.message_credits_used,1);
