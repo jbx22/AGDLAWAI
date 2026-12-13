@@ -107,6 +107,7 @@ export interface UserProfile {
     organisation: string | null;
     messageCreditsUsed: number;
     creditsResetDate: string;
+    subscriptionEnd?: string | null;
     creditsRemaining: number;
     monthlyAiLimit: number;
     tier: string;

@@ -23,6 +23,7 @@ interface UserProfile {
     organisation: string | null;
     messageCreditsUsed: number;
     creditsResetDate: string;
+    subscriptionEnd?: string | null;
     creditsRemaining: number;
     monthlyAiLimit: number;
     tier: string;
@@ -120,6 +121,21 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
             setLoading(false);
         }
     }, [isAuthenticated, user, loadProfile]);
+
+    const subscriptionEnd = profile?.subscriptionEnd;
+    useEffect(() => {
+        if (!subscriptionEnd) return;
+        const end = Date.parse(subscriptionEnd);
+        if (!Number.isFinite(end) || end <= Date.now()) return;
+        let timer: number;
+        function schedule() {
+            const delay = end - Date.now();
+            if (delay <= 0) void loadProfile();
+            else timer = window.setTimeout(schedule, Math.min(delay + 1000, 2147483647));
+        }
+        schedule();
+        return () => window.clearTimeout(timer);
+    }, [subscriptionEnd, loadProfile]);
 
     const updateDisplayName = useCallback(
         async (displayName: string): Promise<boolean> => {

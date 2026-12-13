@@ -48,13 +48,16 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    let profile = await db
+    await db.execute(sql`select agd_expire_term(${userId}::uuid)`);
+    const readProfile = () => db
       .select({
         display_name: userProfiles.display_name,
         organisation: userProfiles.organisation,
         message_credits_used: userProfiles.message_credits_used,
         credits_reset_date: userProfiles.credits_reset_date,
         tier: userProfiles.tier,
+        term_end: sql<string | null>`(select current_period_end from agd_latest_terms
+          where user_id = ${userId}::uuid and tier = user_profiles.tier and current_period_end > now())`,
         monthly_ai_limit: userProfiles.monthly_ai_limit,
         role: userProfiles.role,
         account_status: userProfiles.account_status,
@@ -65,28 +68,14 @@ export async function GET(req: NextRequest) {
       .where(eq(userProfiles.user_id, userId))
       .limit(1);
 
+    let profile = await readProfile();
     // Auto-create profile if missing
     if (profile.length === 0) {
       await db.insert(userProfiles).values({
         user_id: userId,
         tabular_model: DEFAULT_TABULAR_MODEL,
       });
-      profile = await db
-        .select({
-          display_name: userProfiles.display_name,
-          organisation: userProfiles.organisation,
-          message_credits_used: userProfiles.message_credits_used,
-          credits_reset_date: userProfiles.credits_reset_date,
-          tier: userProfiles.tier,
-        monthly_ai_limit: userProfiles.monthly_ai_limit,
-          role: userProfiles.role,
-          account_status: userProfiles.account_status,
-          suspension_reason: userProfiles.suspension_reason,
-          tabular_model: userProfiles.tabular_model,
-        })
-        .from(userProfiles)
-        .where(eq(userProfiles.user_id, userId))
-        .limit(1);
+      profile = await readProfile();
     }
 
     const row = profile[0];
@@ -111,6 +100,7 @@ export async function GET(req: NextRequest) {
       displayName: row.display_name,
       organisation: row.organisation,
       messageCreditsUsed: creditsUsed,
+      subscriptionEnd: row.term_end,
       creditsResetDate: due ? nextReset : row.credits_reset_date,
       monthlyAiLimit: policy.monthlyAiRequests,
       creditsRemaining: Math.max(policy.monthlyAiRequests - creditsUsed, 0),

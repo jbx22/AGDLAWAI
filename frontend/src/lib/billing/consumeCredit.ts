@@ -23,7 +23,7 @@ export async function reserveChatCredit(userId: string, model: string, keys: Use
 
 export async function reserveModelAllowance(userId: string, ownKey: boolean, transaction?: CreditTransaction) {
     const reserve = async (tx: CreditTransaction) => {
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"chat-credit:" + userId}))`);
+        await tx.execute(sql`select agd_expire_term(${userId}::uuid)`);
         const [profile] = await tx.select().from(userProfiles)
             .where(eq(userProfiles.user_id, userId)).limit(1);
         if (!profile || profile.account_status !== "active") {
