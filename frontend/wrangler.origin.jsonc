@@ -4,5 +4,9 @@
   "main": "cloudflare/coolify-origin.mjs",
   "compatibility_date": "2026-06-13",
   "keep_vars": true,
+  "ratelimits": [
+    { "name": "LOGIN_LIMIT", "namespace_id": "26121301", "simple": { "limit": 15, "period": 60 } },
+    { "name": "FORM_LIMIT", "namespace_id": "26121302", "simple": { "limit": 6, "period": 60 } }
+  ],
   "routes": [{ "pattern": "agdlawai.com", "custom_domain": true }]
 }
