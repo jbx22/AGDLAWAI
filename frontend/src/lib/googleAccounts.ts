@@ -28,24 +28,25 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Si
         return created;
       }
 
-      const [existing] = await tx.select({
+      const findAccount = () => tx.select({
         ...accountFields, status: userProfiles.account_status, verifiedAt: users.email_verified_at,
       }).from(users).leftJoin(userProfiles, eq(userProfiles.user_id, users.id))
         .where(eq(users.google_subject, identity.subject)).limit(1);
       // Email alone never links a Google identity to an existing account.
+      const [initial] = await findAccount();
+      if (!initial) return "notLinked";
+      // Read the current address after taking the same lock as verification.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"trial:" + initial.id}))`);
+      const [existing] = await findAccount();
       if (!existing) return "notLinked";
       if (existing.status !== "active") return "denied";
-      if (existing.email !== identity.email || enroll) {
-        // Serialize with email verification and discard any obsolete challenge.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"trial:" + existing.id}))`);
-        if (enroll) {
-          await tx.update(userProfiles).set({ tier: "Explorer", updated_at: now })
-            .where(and(eq(userProfiles.user_id, existing.id), eq(userProfiles.tier, "Free"),
-              eq(userProfiles.account_status, "active")));
-        }
-        await tx.delete(trialChallenges).where(eq(trialChallenges.user_id, existing.id));
+      if (enroll) {
+        await tx.update(userProfiles).set({ tier: "Explorer", updated_at: now })
+          .where(and(eq(userProfiles.user_id, existing.id), eq(userProfiles.tier, "Free"),
+            eq(userProfiles.account_status, "active")));
       }
       if (existing.email !== identity.email) {
+        await tx.delete(trialChallenges).where(eq(trialChallenges.user_id, existing.id));
         await tx.update(users).set({ email: identity.email, updated_at: now,
           email_verified_at: identity.authoritativeEmail ? now : null,
         }).where(eq(users.id, existing.id));

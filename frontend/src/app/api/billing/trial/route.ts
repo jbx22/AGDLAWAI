@@ -2,7 +2,7 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 import { NextRequest, NextResponse } from "next/server";
 import { validAccountEmail } from "@/lib/accountEmail";
 import { deliverEmail, verifiedExplorerEnabled } from "@/lib/contact-mail";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { requireAuth } from "@/app/api/auth-helpers";
 import { db } from "@/db";
 import { trialChallenges, userProfiles, users } from "@/db/schema";
@@ -30,11 +30,12 @@ export async function POST(req: NextRequest) {
     const now = new Date();
     const result = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"trial:" + userId}))`);
-      const [profile] = await tx.select({ tier: userProfiles.tier, status: userProfiles.account_status })
+      const [profile] = await tx.select({ tier: userProfiles.tier, status: userProfiles.account_status, verifiedAt: users.email_verified_at })
         .from(userProfiles).innerJoin(users, eq(users.id, userProfiles.user_id))
-        .where(and(eq(userProfiles.user_id, userId), eq(users.email, userEmail)));
-      if (!profile || profile.status !== "active" || profile.tier !== "Free") {
-        return { detail: "Trial is available only to eligible Free accounts.", status: 409 };
+        .where(and(eq(userProfiles.user_id, userId), eq(users.email, userEmail))).for("update", { of: userProfiles });
+      const verifyOnly = profile?.tier === "Explorer" && !profile.verifiedAt;
+      if (!profile || profile.status !== "active" || (profile.tier !== "Free" && !verifyOnly)) {
+        return { detail: "This account is not eligible for email verification here.", status: 409 };
       }
 
       const [record] = await tx.select().from(trialChallenges).where(eq(trialChallenges.user_id, userId));
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
         };
         await tx.insert(trialChallenges).values({ user_id: userId, ...fields })
           .onConflictDoUpdate({ target: trialChallenges.user_id, set: fields });
-        return { code, nonce };
+        return { code, nonce, verifyOnly };
       }
 
       if (!record || record.attempts >= 5 || record.expires_at <= now) {
@@ -61,24 +62,28 @@ export async function POST(req: NextRequest) {
           .where(eq(trialChallenges.user_id, userId));
         return { detail: "Invalid or expired code.", status: 400 };
       }
-      const [activated] = await tx.update(userProfiles).set({
-        tier: "Explorer",
-        message_credits_used: 0,
-        credits_reset_date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
-        updated_at: now,
-      }).where(and(eq(userProfiles.user_id, userId), eq(userProfiles.tier, "Free"),
-        eq(userProfiles.account_status, "active"))).returning({ tier: userProfiles.tier });
-      if (!activated) return { detail: "Account eligibility changed.", status: 409 };
-      await tx.update(users).set({ email_verified_at: now }).where(eq(users.id, userId));
+      if (!verifyOnly) {
+        await tx.update(userProfiles).set({
+          tier: "Explorer",
+          message_credits_used: 0,
+          credits_reset_date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+          updated_at: now,
+        }).where(eq(userProfiles.user_id, userId));
+      }
+      // An existing Explorer code proves mailbox ownership only; never write its profile.
+      await tx.update(users).set({ email_verified_at: now })
+        .where(and(eq(users.id, userId), eq(users.email, userEmail), isNull(users.email_verified_at)));
       await tx.delete(trialChallenges).where(eq(trialChallenges.user_id, userId));
-      return { tier: activated.tier };
+      return { tier: "Explorer" as const };
     });
 
     if ("detail" in result) return NextResponse.json({ detail: result.detail }, { status: result.status });
     if ("tier" in result) return NextResponse.json({ ok: true, tier: result.tier });
 
     const delivered = await deliverEmail(userEmail, {
-      subject: "رمز تفعيل باقة المستكشف | AGD LAW AI Explorer verification",
+      subject: result.verifyOnly
+        ? "رمز التحقق من البريد الإلكتروني | AGD LAW AI email verification"
+        : "رمز تفعيل باقة المستكشف | AGD LAW AI Explorer verification",
       text: `رمز التحقق: ${result.code}\nYour verification code is ${result.code}.\nينتهي الرمز خلال 10 دقائق. The code expires in 10 minutes.`,
     }).catch(() => false);
     if (!delivered) {
