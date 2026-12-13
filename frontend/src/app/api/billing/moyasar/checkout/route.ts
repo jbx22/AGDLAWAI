@@ -1,3 +1,4 @@
+import { sandboxAccount } from "@/lib/billing/sandbox";
 import { NextRequest, NextResponse } from "next/server";
 import { optionalAuth } from "@/app/api/auth-helpers";
 import { getBillingPlan } from "@/lib/billing/plans";
@@ -48,8 +49,8 @@ export async function POST(req: NextRequest) {
     }
     const description = locale === "en" ? plan.descriptionEn : plan.descriptionAr;
 
-    const success = new URL(subscription);
-    success.searchParams.set("payment", secretKey.startsWith("sk_test_") ? "test_return" : "pending");
+    const success = new URL("/api/billing/moyasar/callback", baseUrl);
+    success.searchParams.set("locale", locale);
     const response = await fetch(MOYASAR_INVOICES_URL, {
         method: "POST",
         signal: AbortSignal.timeout(15000),
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
                 tier: plan.tier,
                 user_id: auth.userId,
                 source: "agd-law-ai",
+                ...(sandboxAccount(auth.userId) ? { sandbox_activation: "yes" } : {}),
                 ...(plan.id === "founder_pro" ? { monthly_ai_limit: String(plan.monthlyAiRequests) } : {}),
             },
         }),

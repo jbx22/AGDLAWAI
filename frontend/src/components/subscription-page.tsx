@@ -15,7 +15,7 @@ const arPayment: Record<string, string> = {
   moyasar_not_configured: "بوابة الدفع غير مفعلة بعد. يرجى التواصل مع الدعم.",
   moyasar_error: "تعذر إنشاء فاتورة الدفع. حاول مرة أخرى أو تواصل مع الدعم.",
   invalid_plan: "الباقة المحددة غير صحيحة. اختر إحدى الباقات المعروضة.",
-  success: "تم استلام الدفع. سيتم تحديث باقتك تلقائياً عند تأكيد Moyasar للعملية.",
+  success: "تم تأكيد الدفع وتحديث باقتك.",
   pending: "عملية الدفع معلقة. سيتم تحديث باقتك عند تأكيد الدفع.",
 };
 
@@ -24,7 +24,7 @@ const enPayment: Record<string, string> = {
   moyasar_not_configured: "Payment gateway is not configured yet. Please contact support.",
   moyasar_error: "Failed to create payment invoice. Try again or contact support.",
   invalid_plan: "The selected plan is invalid. Choose one of the available plans.",
-  success: "Payment received. Your plan will be updated automatically once Moyasar confirms the transaction.",
+  success: "Payment confirmed. Your plan has been updated.",
   pending: "Payment is pending. Your plan will be updated once payment is confirmed.",
 };
 
@@ -192,13 +192,13 @@ const content = {
 };
 
 type Invoice = { reference: string | null; plan: string; amount: number; currency: string; date: string };
-type Billing = { currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
+type Billing = { sandbox: boolean; currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
 
 export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, locale, selectedPlan, payment }: {
   checkoutEnabled: boolean; testMode: boolean; trialEnabled: boolean; locale: "ar" | "en"; selectedPlan?: string; payment?: string;
 }) {
   const { isAuthenticated, authLoading } = useAuth();
-  const { profile, loading: profileLoading } = useUserProfile();
+  const { profile, reloadProfile, loading: profileLoading } = useUserProfile();
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [billing, setBilling] = useState<Billing | null>(null);
   const [failed, setFailed] = useState(false);
@@ -246,8 +246,8 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
       {billing?.currentPeriodEnd && <p className="mt-2 text-sm">{billing.status === "expired" ? (ar ? "انتهت الفترة المدفوعة في " : "Paid term ended on ") : (ar ? "تنتهي الفترة المدفوعة في " : "Paid term ends on ")}{formatDate(billing.currentPeriodEnd)}</p>}
     </header>
     <p className="text-sm leading-7">{ar ? "تغطي الباقات أدوات المنصة ومسودات الذكاء الاصطناعي. التجديد يدوي عند نهاية الفترة المدفوعة." : "Plans cover the software and AI-assisted drafts. Renew manually at the end of a paid term."}</p>
-    {testMode && <p role="note" className="rounded-xl border bg-lilac p-4 text-sm font-bold">{ar ? "الدفع تجريبي. استخدم بيانات اختبار ميسر فقط. لن يُخصم مبلغ أو تتفعّل باقة مدفوعة." : "Test checkout. Use Moyasar test payment details only. No money is charged and your subscription stays the same."}</p>}
-    {payment === "test_return" && <p role="status" className="rounded-xl border bg-secondary p-4">{ar ? "عدت من الدفع التجريبي. يمكنك مراجعة الفواتير الفعلية أدناه." : "You have returned from test checkout. Your actual paid invoices are listed below."}</p>}
+    {testMode && <p role="note" className="rounded-xl border bg-lilac p-4 text-sm font-bold">{ar ? "الدفع تجريبي. استخدم بيانات اختبار ميسر فقط. لن يُخصم أي مبلغ. تتغيّر الباقة لحسابات الاختبار المخصصة فقط." : "Test checkout. Use Moyasar test payment details only. No money is charged. Only designated test accounts can change plans."}</p>}
+    {payment === "test_return" && <p role="status" className="rounded-xl border bg-secondary p-4">{ar ? "عدت من الدفع التجريبي. لم يُخصم أي مبلغ." : "You have returned from test checkout. No money was charged."}</p>}
     {!checkoutEnabled && <p className="rounded-xl border bg-peach p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
     {payment && messages[payment] && <p role="status" className="rounded-xl border bg-[#f4ecda] p-4">{messages[payment]}</p>}
     <ExplorerActivation english={!ar} enabled={trialEnabled} />
@@ -282,8 +282,8 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
     </div>
     {isAuthenticated && <section className="rounded-2xl border bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">{ar ? "أحدث الفواتير المدفوعة" : "Recent paid invoices"}</h2>
-        <button className="action-outline" onClick={() => setRefresh(value => value + 1)}>{ar ? "تحديث" : "Refresh"}</button>
+        <h2 className="text-xl font-bold">{billing?.sandbox ? (ar ? "فواتير الاختبار" : "Test invoices") : ar ? "أحدث الفواتير المدفوعة" : "Recent paid invoices"}</h2>
+        <button className="action-outline" onClick={() => { void reloadProfile(); setRefresh(value => value + 1); }}>{ar ? "تحديث" : "Refresh"}</button>
       </div>
       <div aria-live="polite" className="mt-3 text-sm leading-7">
         {failed ? (ar ? "تعذر تحميل الفواتير. اضغط تحديث للمحاولة مجدداً." : "Invoices could not load. Select Refresh to try again.")

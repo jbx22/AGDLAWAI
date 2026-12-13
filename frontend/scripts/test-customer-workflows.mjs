@@ -245,6 +245,27 @@ try {
     assert.equal(status.invoices[0].reference,invoiceId);
     assert.equal(status.status,"active");
     assert.deepEqual((await (await other.request("/api/billing/status")).json()).invoices,[]);
+    for (const [plan, tier, limit] of [["business", "Business", 10], ["founder_pro", "Founder Pro", 110]]) {
+        const buyer = await signIn();
+        await sql`update user_profiles set message_credits_used = 2, credits_reset_date = now() + interval '7 days' where user_id = ${buyer.user.id}`;
+        const checkout = await buyer.request("/api/billing/moyasar/checkout", {
+            method: "POST", body: new URLSearchParams({ plan, locale: "en" }),
+        });
+        assert.equal(checkout.status, 303);
+        const id = new URL(checkout.headers.get("location")).pathname.split("/").pop();
+        const returned = await buyer.request("/api/billing/moyasar/callback?locale=en&id=" + randomUUID() + "&invoice_id=" + id);
+        assert.equal(returned.status, 303);
+        assert.equal(returned.headers.get("location"), origin + "/en/subscription?payment=success&plan=" + plan);
+        const profile = await (await buyer.request("/api/user/profile")).json();
+        assert.equal(profile.tier, tier);
+        assert.equal(profile.monthlyAiLimit, limit);
+        assert.equal(profile.creditsRemaining, limit);
+        await sql`update user_profiles set message_credits_used = 1 where user_id = ${buyer.user.id}`;
+        const retry = await buyer.request("/api/billing/moyasar/callback", json("POST", { id }));
+        assert.equal(retry.status, 200);
+        assert.equal((await (await buyer.request("/api/user/profile")).json()).creditsRemaining, limit - 1);
+        assert.equal((await (await buyer.request("/api/billing/status")).json()).invoices.length, 1);
+    }
     async function purchaseFounder(customer) {
         const invoice = await customer.request("/api/billing/moyasar/checkout", {
             method: "POST", body: new URLSearchParams({ plan: "founder_pro", locale: "en" }),
