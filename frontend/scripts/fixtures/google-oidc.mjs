@@ -64,12 +64,12 @@ export async function startGoogleFixture(appOrigin) {
     return {clientId, clientSecret, origin, authorize, close: () => server.close()};
 }
 
-export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
+export async function exerciseGoogleAuth(browser, origin, fixture, sql, deliveredCodes) {
     const claims = {sub: randomUUID(), email: randomUUID() + "@example.invalid", email_verified: true,
         hd: "example.invalid", name: "Google Workflow Fixture"};
     const destination = "/projects?from=google";
     const firstPassword = randomUUID();
-    async function visit(entry, identity, error, addPassword = false, tier = "Explorer", remaining = 2) {
+    async function visit(entry, identity, error, addPassword = false, tier = "Explorer", remaining = 2, checkPage) {
         const context = await browser.newContext();
         try {
             const page = await context.newPage();
@@ -87,7 +87,7 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
             }
             await page.waitForURL(origin + destination);
             const session = await (await context.request.get(origin + "/api/auth/session")).json();
-            assert.equal(session.user.email, claims.email);
+            assert.equal(session.user.email, identity.email);
             const profile = await context.request.get(origin + "/api/user/profile");
             assert.equal(profile.status(), 200);
             const account = await profile.json();
@@ -104,6 +104,7 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
                 });
                 assert.equal(second.status(), 409);
             }
+            if (checkPage) await checkPage(page, context, session.user.id, account);
             return session.user.id;
         } finally {
             await context.close();
@@ -140,5 +141,41 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
     } finally { await passwordContext.close(); }
     await sql`update user_profiles set account_status='suspended' where user_id=${id}`;
     await visit("/en/login", claims, "AccessDenied");
-    console.log("Passed browser Google signup, returning sign-in, address collision, verification and suspension checks.");
+    const outside = {...claims, sub: randomUUID(), email: randomUUID() + "@example.invalid", hd: undefined};
+    const profileRow = async userId => {
+        const [profile] = await sql`select tier, message_credits_used, credits_reset_date, updated_at
+            from user_profiles where user_id=${userId}`;
+        return profile;
+    };
+    let before;
+    const outsideId = await visit("/en/signup", outside, undefined, false, "Explorer", 2, async (page, context, userId, account) => {
+        assert.equal(account.emailVerified, false);
+        await sql`update user_profiles set message_credits_used=1 where user_id=${userId}`;
+        before = await profileRow(userId);
+        await page.goto(origin + "/en/subscription");
+        const verification = page.locator("#explorer-trial");
+        await verification.getByRole("heading", {name:"Verify your email"}).waitFor();
+        await verification.getByRole("button", {name:"Send verification code"}).click();
+        await verification.getByLabel("Six-digit email code").waitFor();
+        assert.match(deliveredCodes.get(outside.email), /^\d{6}$/);
+        assert.deepEqual(await profileRow(userId), before);
+    });
+    assert.equal(await visit("/en/login", outside, undefined, false, "Explorer", 1, async (page, context, userId, account) => {
+        assert.equal(account.emailVerified, false);
+        await page.goto(origin + "/en/subscription");
+        const verification = page.locator("#explorer-trial");
+        await verification.getByRole("button", {name:"Send verification code"}).click();
+        await verification.getByRole("alert").filter({hasText:"Use the last code"}).waitFor();
+        await verification.getByLabel("Six-digit email code").fill(deliveredCodes.get(outside.email));
+        await verification.getByRole("button", {name:"Verify email",exact:true}).click();
+        await verification.getByText("Your email is verified. Your plan and usage are unchanged.").waitFor();
+        const profile = await (await context.request.get(origin + "/api/user/profile")).json();
+        assert.equal(profile.emailVerified, true);
+        assert.equal(profile.creditsRemaining, 1);
+        assert.deepEqual(await profileRow(userId), before);
+        await page.reload();
+        await page.getByText("Your current plan: Explorer", {exact:false}).waitFor();
+        assert.equal(await verification.count(), 0);
+    }), outsideId);
+    console.log("Passed Google sign-in and separate outside-mailbox verification with plan and usage unchanged.");
 }

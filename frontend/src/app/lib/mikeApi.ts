@@ -102,6 +102,7 @@ export async function deleteAccount(): Promise<void> {
 }
 
 export interface UserProfile {
+    emailVerified: boolean;
     displayName: string | null;
     organisation: string | null;
     messageCreditsUsed: number;

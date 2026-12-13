@@ -117,12 +117,12 @@ async function exerciseLastRequest(browser, origin, cookies) {
     }
 }
 
-export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials,explorerCookies) {
+export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,credentials,explorerCookies,deliveredCodes) {
     const browser = await launchBrowser();
     try {
         await exerciseLastRequest(browser, origin, explorerCookies);
         await exercisePasswordLogin(browser,origin,credentials);
-        await exerciseGoogleAuth(browser,origin,google,sql);
+        await exerciseGoogleAuth(browser,origin,google,sql,deliveredCodes);
         const context=await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
         const page=await context.newPage();
         const errors=[];

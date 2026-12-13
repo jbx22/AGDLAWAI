@@ -26,6 +26,7 @@ interface UserProfile {
     creditsRemaining: number;
     monthlyAiLimit: number;
     tier: string;
+    emailVerified: boolean;
     role: "user" | "admin" | "super_admin";
     accountStatus: "active" | "suspended" | "deleted";
     suspensionReason: string | null;
