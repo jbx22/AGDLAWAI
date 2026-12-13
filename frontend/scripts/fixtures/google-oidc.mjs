@@ -69,7 +69,7 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
         hd: "example.invalid", name: "Google Workflow Fixture"};
     const destination = "/projects?from=google";
     const firstPassword = randomUUID();
-    async function visit(entry, identity, error, addPassword = false) {
+    async function visit(entry, identity, error, addPassword = false, tier = "Explorer", remaining = 2) {
         const context = await browser.newContext();
         try {
             const page = await context.newPage();
@@ -90,7 +90,9 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
             assert.equal(session.user.email, claims.email);
             const profile = await context.request.get(origin + "/api/user/profile");
             assert.equal(profile.status(), 200);
-            assert.equal((await profile.json()).tier, "Free");
+            const account = await profile.json();
+            assert.equal(account.tier, tier);
+            assert.equal(account.creditsRemaining, remaining);
             if (addPassword) {
                 await page.goto(origin + "/account/password");
                 await page.locator("#first-password").fill(firstPassword);
@@ -118,6 +120,10 @@ export async function exerciseGoogleAuth(browser, origin, fixture, sql) {
     await visit("/login", {...claims, sub: randomUUID(), email: passwordUser.email}, "OAuthAccountNotLinked");
     await visit("/en/signup", {...claims, sub: randomUUID(), email_verified: false}, "AccessDenied");
     assert.equal(await visit("/login", claims, undefined, true), id);
+    await sql`update user_profiles set tier='Free', message_credits_used=1 where user_id=${id}`;
+    assert.equal(await visit("/login", claims, undefined, false, "Explorer", 1), id);
+    await sql`update user_profiles set tier='Business' where user_id=${id}`;
+    assert.equal(await visit("/login", claims, undefined, false, "Business", 9), id);
     const passwordContext = await browser.newContext();
     try {
         const page = await passwordContext.newPage();
