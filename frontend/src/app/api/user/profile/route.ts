@@ -15,13 +15,17 @@ export async function GET(req: NextRequest) {
   try {
     const { userId, userEmail } = await requireAuth();
 
+    const now = new Date();
+    const nextReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+
     // Graceful fallback if database is not configured (local dev)
     if (!process.env.DATABASE_URL) {
       return NextResponse.json({
         displayName: null,
         organisation: null,
         messageCreditsUsed: 0,
-        creditsResetDate: new Date().toISOString(),
+        creditsResetDate: nextReset,
+        monthlyAiLimit: getTierPolicy("Free").monthlyAiRequests,
         creditsRemaining: getTierPolicy("Free").monthlyAiRequests,
         tier: "Free",
         role: "user",
@@ -89,7 +93,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ detail: "Profile not found" }, { status: 500 });
     }
 
-    const creditsUsed = new Date(row.credits_reset_date).getTime() <= Date.now() ? 0 : (row.message_credits_used ?? 0);
+    // The counter rolls over lazily on the first request of the new month.
+    const due = row.credits_reset_date <= now;
+    const creditsUsed = due ? 0 : row.message_credits_used;
     const tier = row.tier || "Free";
     const [owner] = await db.select({ verifiedAt: users.email_verified_at }).from(users).where(eq(users.id, userId));
     const envRole = owner?.verifiedAt ? envRoleForEmail(userEmail) : null;
@@ -104,7 +110,8 @@ export async function GET(req: NextRequest) {
       displayName: row.display_name,
       organisation: row.organisation,
       messageCreditsUsed: creditsUsed,
-      creditsResetDate: row.credits_reset_date,
+      creditsResetDate: due ? nextReset : row.credits_reset_date,
+      monthlyAiLimit: policy.monthlyAiRequests,
       creditsRemaining: Math.max(policy.monthlyAiRequests - creditsUsed, 0),
       tier,
       role,
@@ -112,7 +119,7 @@ export async function GET(req: NextRequest) {
       suspensionReason: row.suspension_reason,
       tabularModel: row.tabular_model || DEFAULT_TABULAR_MODEL,
       apiKeyStatus: await getUserApiKeyStatus(userId),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
     const response = errorToResponse(err);
     if (response) return response;

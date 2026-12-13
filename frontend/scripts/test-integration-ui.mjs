@@ -241,6 +241,18 @@ export async function exerciseUI(origin,cookies,projectId,chatId,google,sql,cred
         const resourceIds = ["saudi-sources", "contract-deadline", "tam-pdf", "licensed-lawyer", "wg3-handoff"];
         for (const path of ["/assistant", "/projects"]) {
             await page.goto(origin + path);
+            if (path === "/assistant") {
+                const summary = page.locator("dl[aria-label='الاشتراك']");
+                await summary.waitFor();
+                const usage = await (await page.request.get(origin + "/api/user/profile")).json();
+                assert.equal(await summary.locator("time").getAttribute("datetime"), usage.creditsResetDate);
+                assert.equal(await summary.locator("dd").nth(1).innerText(), usage.creditsRemaining + " من " + usage.monthlyAiLimit);
+                await page.getByRole("button", { name: "English", exact: true }).tap();
+                const en = page.locator("dl[aria-label='Subscription']");
+                assert.equal(await en.locator("a").innerText(), usage.tier);
+                assert.equal(await en.locator("a").getAttribute("href"), "/en/subscription");
+                await page.getByRole("button", { name: "العربية", exact: true }).tap();
+            }
             const nav = page.getByRole("navigation", {name: "أدوات مساحة العمل"});
             await nav.waitFor();
             assert.deepEqual(await nav.getByRole("link").evaluateAll(items => items.map(a => a.hash.slice(1))), resourceIds);
