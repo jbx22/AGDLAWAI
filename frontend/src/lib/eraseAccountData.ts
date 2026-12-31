@@ -18,7 +18,7 @@ export async function processAccountErasure() {
       join users u on u.id=r.user_id join user_profiles p on p.user_id=r.user_id where r.user_id=${id}::uuid for update of r,p,u`);
     if(!r||r.status!=="queued"||r.account_status!=="deletion_pending")return "idle";
     const hold=async(reason:string)=>{
-      await tx.execute(sql`update account_erasure_requests set status='review',reason=${reason} where user_id=${id}::uuid`);
+      await tx.execute(sql`update account_erasure_requests set status='review',reason=${reason},review_at=now()+interval '7 days' where user_id=${id}::uuid`);
       return "review";
     };
     if(r.role!=="user"||envRoleForEmail(r.email)) return hold("privileged_account");
@@ -47,8 +47,8 @@ export async function processAccountErasure() {
     // Frozen account storage has no new writes. Enumerating its exact prefixes also removes orphaned uploads.
     await eraseUserStorage(id);
     // Keep only detached transaction facts needed for financial reconciliation, never the account or its files.
-    await tx.execute(sql`insert into erased_account_invoices(provider,invoice_id,amount_cents,currency,plan_id,paid_at)
-      select provider,provider_invoice_id,amount_cents,currency,plan_id,created_at from subscriptions
+    await tx.execute(sql`insert into erased_account_invoices(provider,invoice_id,amount_cents,currency,plan_id,paid_at,retention_review_at)
+      select provider,provider_invoice_id,amount_cents,currency,plan_id,created_at,created_at+interval '6 years' from subscriptions
       where user_id=${id}::uuid and provider_invoice_id is not null and amount_cents>0 and provider='moyasar'
         and status in ('paid','active','refunded')
       on conflict(provider,invoice_id) do nothing`);
@@ -68,7 +68,7 @@ export async function processAccountErasure() {
     // Logs referencing this account can contain its email and IP; keep unrelated audit rows.
     await tx.execute(sql`delete from admin_audit_logs where actor_user_id=${id}::uuid or target_user_id=${id}::uuid or entity_id=${id} or lower(actor_email)=lower(${r.email})`);
     await tx.execute(sql`delete from users where id=${id}::uuid`);
-    await tx.execute(sql`update account_erasure_requests set status='complete',completed_at=now(),reason=null where user_id=${id}::uuid`);
+    await tx.execute(sql`update account_erasure_requests set status='complete',completed_at=now(),reason=null,review_basis=null,review_at=now()+interval '90 days' where user_id=${id}::uuid`);
     return "complete";
   });
 }

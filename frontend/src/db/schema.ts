@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   google_subject: text("google_subject").unique(),
   display_name: text("display_name"),
   email_verified_at: timestamp("email_verified_at", { withTimezone: true }),
+  auth_revoked_at: timestamp("auth_revoked_at", { withTimezone: true }),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

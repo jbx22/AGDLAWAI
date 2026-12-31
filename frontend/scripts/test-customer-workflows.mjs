@@ -441,6 +441,11 @@ try {
     for (const path of ["/privacy","/en/privacy","/account-deletion","/en/account-deletion"]) assert.equal((await fetch(origin+path)).status,200,path);
     const erasing=await signIn("Explorer");
     const unaffected=await signIn("Business");
+    // Simulate an invoice created before the tracked-checkout migration.
+    const legacyCheckout=await erasing.request("/api/billing/moyasar/checkout",{method:"POST",body:new URLSearchParams({plan:"business",locale:"en"})});
+    const lateInvoice=new URL(legacyCheckout.headers.get("location")).pathname.split("/").pop();
+    await sql`delete from account_checkout_attempts where user_id=${erasing.user.id}`;
+
     const before=(await sql`select tier,message_credits_used,monthly_ai_limit from user_profiles where user_id=${unaffected.user.id}`)[0];
     const [privateChat]=await sql`insert into chats(user_id,title) values(${erasing.user.id},'Synthetic deletion chat') returning id`;
     await sql`insert into chat_messages(chat_id,role,content) values(${privateChat.id},'user','"Private fixture"'::jsonb)`;
@@ -469,6 +474,10 @@ try {
     await sql`update account_erasure_requests set verified_at=now()-interval '31 minutes' where user_id=${erasing.user.id}`;
     const finished=await worker();assert.equal(finished.status,200);assert.equal((await finished.json()).result,"complete");
     assert.equal((await status(receipt)).status,"complete");
+    for(let i=0;i<2;i++) assert.equal((await erasing.request("/api/billing/moyasar/callback",json("POST",{id:lateInvoice}))).status,422);
+    const late=await sql`select amount_cents,needs_reconciliation from erased_account_invoices where invoice_id=${lateInvoice}`;
+    assert.deepEqual(late.map(r=>({...r})),[{amount_cents:9900,needs_reconciliation:true}]);
+    assert.equal((await sql`select * from subscriptions where user_id=${erasing.user.id}`).length,0);
     assert.equal((await sql`select * from users where id=${erasing.user.id}`).length,0);
     assert.equal((await sql`select * from chats where id=${privateChat.id}`).length,0);
     assert.equal((await sql`select * from documents where id=${privateDoc.id}`).length,0);
@@ -483,8 +492,16 @@ try {
     await sql`update account_erasure_requests set verified_at=now()-interval '31 minutes' where user_id=${sharedOwner.user.id}`;
     assert.equal((await (await worker()).json()).result,"review");
     assert.equal((await status(srReceipt)).status,"review");
+    assert.ok((await status(srReceipt)).reviewAt);
     assert.equal((await sql`select id from projects where id=${sharedProject.id}`).length,1);
     assert.equal((await unaffected.request("/api/admin/account-erasure")).status,403);
+    // Existing revoked credentials cannot work again when a consented temporary handover is granted.
+    const superReviewer=await signIn(); await sql`update user_profiles set role='super_admin' where user_id=${superReviewer.user.id}`;
+    const handover=await superReviewer.request("/api/admin/account-erasure",json("POST",{userId:sharedOwner.user.id, action:"handover",basis:"Synthetic requester consent and handover review",reviewAt:new Date(Date.now()+86400000).toISOString()}));
+    assert.equal(handover.status,200);
+    assert.equal((await sharedOwner.request("/api/projects")).status,401);
+    assert.equal((await superReviewer.request("/api/admin/account-erasure",json("POST",{userId:sharedOwner.user.id,action:"retry"}))).status,400);
+
     console.log("Verified privacy flow, stale session denial, exact file erasure, replay, sharing review, and unaffected accounts.");
     }
     console.log("All built-in assistant prompts and tabular schemas, persisted source IDs and shared permissions passed.");

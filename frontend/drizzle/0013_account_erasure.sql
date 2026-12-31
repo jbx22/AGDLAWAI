@@ -1,7 +1,7 @@
 -- Verified requests are durable; no customer data is deleted by this migration.
 CREATE TABLE account_erasure_requests (
  user_id uuid PRIMARY KEY,
- receipt_hash text NOT NULL UNIQUE,
+ receipt_hash text UNIQUE,
  challenge_hash text NOT NULL,
  nonce uuid NOT NULL,
  attempts integer NOT NULL DEFAULT 0,
@@ -10,6 +10,8 @@ CREATE TABLE account_erasure_requests (
  verified_at timestamptz,
  status text NOT NULL CHECK (status IN ('challenge','queued','review','complete')),
  reason text,
+ review_at timestamptz,
+ review_basis text,
  completed_at timestamptz
 );
 --> statement-breakpoint
@@ -20,6 +22,7 @@ CREATE TABLE erased_account_invoices (
  currency text NOT NULL,
  plan_id text NOT NULL,
  paid_at timestamptz NOT NULL,
+ retention_review_at timestamptz NOT NULL DEFAULT now()+interval '6 years',
  needs_reconciliation boolean NOT NULL DEFAULT false,
  PRIMARY KEY(provider, invoice_id)
 );
@@ -33,7 +36,7 @@ BEGIN
  IF owner_id IS NULL THEN RETURN NEW; END IF;
  IF owner_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
   PERFORM pg_advisory_xact_lock_shared(hashtext('agd-erasure:' || owner_id));
-  IF EXISTS (SELECT 1 FROM account_erasure_requests WHERE user_id=owner_id::uuid AND status <> 'challenge' AND reason IS DISTINCT FROM 'privileged_account') THEN
+  IF EXISTS (SELECT 1 FROM account_erasure_requests WHERE user_id=owner_id::uuid AND status <> 'challenge' AND coalesce(reason,'') NOT IN ('privileged_account','shared_handover')) THEN
    RAISE EXCEPTION 'Account deletion is pending or complete' USING ERRCODE='55000';
   END IF;
  END IF;
@@ -58,3 +61,6 @@ CREATE TABLE account_checkout_attempts (
 );
 --> statement-breakpoint
 CREATE INDEX account_checkout_attempts_owner_idx ON account_checkout_attempts(user_id,status);
+
+--> statement-breakpoint
+ALTER TABLE users ADD COLUMN auth_revoked_at timestamptz;

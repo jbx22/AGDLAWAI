@@ -11,9 +11,9 @@ const challengeHash = (userId: string, nonce: string, code: string) =>
   createHmac("sha256", process.env.AUTH_SECRET!).update("agd-delete:" + userId + ":" + nonce + ":" + code).digest("hex");
 export const validReceipt = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 export async function erasureStatus(receipt: string) {
-  const [row] = await db.execute<{status:string;reason:string|null}>(sql`
-    select status, reason from account_erasure_requests where receipt_hash=${receiptHash(receipt)} and status<>'challenge'`);
-  return row ? { status: row.status, review: row.status === "review" } : null;
+  const [row] = await db.execute<{status:string;reason:string|null;review_at:string|null}>(sql`
+    select status, reason, review_at from account_erasure_requests where receipt_hash=${receiptHash(receipt)} and status<>'challenge'`);
+  return row ? { status: row.status, review: row.status === "review", reviewAt: row.review_at } : null;
 }
 export async function sendErasureCode(userId: string, email: string) {
   if (!process.env.AUTH_SECRET || !validAccountEmail(email)) throw jsonHttpError("Verification unavailable", 503);
@@ -57,11 +57,12 @@ export async function confirmErasure(userId:string,email:string,code:string,rece
       return "invalid";
     }
     if(p.role!=="user" || envRoleForEmail(email)) {
-      await tx.execute(sql`update account_erasure_requests set status='review',reason='privileged_account',verified_at=now(),challenge_hash='' where user_id=${userId}::uuid`);
+      await tx.execute(sql`update account_erasure_requests set status='review',reason='privileged_account',review_at=now()+interval '7 days',verified_at=now(),challenge_hash='' where user_id=${userId}::uuid`);
       return "review";
     }
     await tx.execute(sql`update account_erasure_requests set status='queued',verified_at=now(),challenge_hash='' where user_id=${userId}::uuid`);
     await tx.execute(sql`update user_profiles set account_status='deletion_pending',updated_at=now() where user_id=${userId}::uuid`);
+    await tx.execute(sql`update users set auth_revoked_at=now() where id=${userId}::uuid`);
     await tx.execute(sql`delete from word_sessions where user_id=${userId}::uuid`);
     await tx.execute(sql`delete from contract_review_jobs where user_id=${userId}::uuid`);
     return "queued";

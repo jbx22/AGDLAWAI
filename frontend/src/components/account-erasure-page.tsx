@@ -31,7 +31,7 @@ export function AccountErasurePage({locale}:{locale:"ar"|"en"}) {
      if(!response.ok) throw Error("Request failed");
      if(action==="send"){setReceipt(data.receipt);setCheck(data.receipt);setSent(true);setMessage(t.sent);}
      else { if(action==="confirm"){setSubmitted(true);setCode("");}
-       setMessage(data.status==="complete"?t.done:data.status==="review"?t.review:t.pending);
+       setMessage(data.status==="complete"?t.done:data.status==="review"?(t.review+(data.reviewAt?" "+new Date(data.reviewAt).toLocaleDateString(locale):"")):t.pending);
      }
    } catch {setMessage(t.invalid);}
    finally {setBusy(false);}
