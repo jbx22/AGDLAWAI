@@ -56,15 +56,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user) {
         token.id = user.id;
         token.email = user.email;
+        token.loginIssuedAt = Date.now();
         if (account?.provider === "google") {
           token.google = true;
           token.googleSignedInAt = Date.now();
         }
-      } else if (token.google === true && typeof token.id === "string") {
-        const [current] = await db.select({ email: users.email }).from(users)
+      } else if (typeof token.id === "string") {
+        const [current] = await db.select({ email: users.email, revokedAt: users.auth_revoked_at }).from(users)
           .innerJoin(userProfiles, eq(userProfiles.user_id, users.id))
           .where(and(eq(users.id, token.id), eq(userProfiles.account_status, "active"))).limit(1);
-        if (!current || current.email !== token.email) return null;
+        if (!current || current.email !== token.email || (current.revokedAt && (typeof token.loginIssuedAt !== "number" || token.loginIssuedAt <= current.revokedAt.getTime()))) return null;
       }
       return token;
     },

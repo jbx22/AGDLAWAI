@@ -97,9 +97,6 @@ export async function createProject(
     });
 }
 
-export async function deleteAccount(): Promise<void> {
-    return apiRequest<void>("/user/account", { method: "DELETE" });
-}
 
 export interface UserProfile {
     emailVerified: boolean;

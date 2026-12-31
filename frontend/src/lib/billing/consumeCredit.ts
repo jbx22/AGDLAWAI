@@ -23,6 +23,9 @@ export async function reserveChatCredit(userId: string, model: string, keys: Use
 
 export async function reserveModelAllowance(userId: string, ownKey: boolean, transaction?: CreditTransaction) {
     const reserve = async (tx: CreditTransaction) => {
+        const [erasing]=await tx.execute<{blocked:boolean}>(sql`select exists(select 1 from account_erasure_requests
+            where user_id=${userId}::uuid and status<>'challenge' and reason is distinct from 'privileged_account') as blocked`);
+        if(erasing?.blocked)return {ok:false as const,status:403,detail:"Account deletion review: AI is unavailable."};
         await tx.execute(sql`select agd_expire_term(${userId}::uuid)`);
         const [profile] = await tx.select().from(userProfiles)
             .where(eq(userProfiles.user_id, userId)).limit(1);

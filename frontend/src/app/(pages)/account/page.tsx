@@ -1,18 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Check } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
-import { deleteAccount } from "@/app/lib/mikeApi";
+
 
 export default function AccountPage() {
-    const router = useRouter();
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
     const { profile, updateDisplayName, updateOrganisation } = useUserProfile();
     const [displayName, setDisplayName] = useState("");
     const [isSavingName, setIsSavingName] = useState(false);
@@ -20,8 +19,6 @@ export default function AccountPage() {
     const [organisation, setOrganisation] = useState("");
     const [isSavingOrg, setIsSavingOrg] = useState(false);
     const [orgSaved, setOrgSaved] = useState(false);
-    const [deleteConfirm, setDeleteConfirm] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
 
     useEffect(() => {
         if (profile?.displayName) {
@@ -31,19 +28,6 @@ export default function AccountPage() {
             setOrganisation(profile.organisation);
         }
     }, [profile]);
-
-    const handleDeleteAccount = async () => {
-        setIsDeleting(true);
-        try {
-            await deleteAccount();
-            await signOut();
-            router.push("/");
-        } catch {
-            setIsDeleting(false);
-            setDeleteConfirm(false);
-            alert("Failed to delete account. Please try again.");
-        }
-    };
 
     const handleSaveDisplayName = async () => {
         setIsSavingName(true);
@@ -187,42 +171,12 @@ export default function AccountPage() {
                     Danger Zone
                 </h2>
                 <p className="text-sm text-gray-500 mb-4">
-                    Permanently delete your account and all associated data.
-                    This action cannot be undone.
+                    Request permanent account and eligible data deletion. Verification and legally required retention rules apply.
                 </p>
-                {deleteConfirm ? (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3 max-w-sm">
-                        <p className="text-sm font-medium text-red-700">
-                            Are you sure? This will permanently delete your
-                            account.
-                        </p>
-                        <div className="flex gap-2">
-                            <Button
-                                variant="outline"
-                                onClick={() => setDeleteConfirm(false)}
-                                disabled={isDeleting}
-                                className="text-sm"
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                onClick={handleDeleteAccount}
-                                disabled={isDeleting}
-                                className="text-sm bg-red-600 hover:bg-red-700 text-white"
-                            >
-                                {isDeleting ? "Deleting…" : "Delete Account"}
-                            </Button>
-                        </div>
-                    </div>
-                ) : (
-                    <Button
-                        variant="outline"
-                        onClick={() => setDeleteConfirm(true)}
-                        className="w-full sm:w-auto border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    >
-                        Delete Account
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-3 items-center">
+                    <Link href="/account-deletion" className="w-full sm:w-auto rounded-md border border-red-200 px-4 py-2 text-center text-sm font-medium text-red-600 hover:bg-red-50">حذف الحساب · Delete account</Link>
+                    <Link href="/privacy" className="text-sm underline">سياسة الخصوصية · Privacy policy</Link>
+                </div>
             </div>
         </div>
     );

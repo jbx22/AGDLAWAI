@@ -12,6 +12,7 @@ type MoyasarCallback = {
     currency?: string;
     metadata?: {
         source?: string;
+        checkout_id?: string;
         sandbox_activation?: string;
         plan_id?: string;
         user_id?: string;
@@ -53,7 +54,7 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
     const plan = getBillingPlan(planId);
     const userId = payload?.metadata?.user_id;
     if (!payload?.id || payload.status !== "paid" || !plan || !userId ||
-        plan.id !== planId || payload.currency !== "SAR") {
+        plan.id !== planId || payload.currency !== "SAR" || !/^[0-9a-f-]{36}$/i.test(userId)) {
         return false;
     }
 
@@ -69,6 +70,11 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         // Serialize callbacks for a user, including concurrent GET/POST retries.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + userId}))`);
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"chat-credit:" + userId}))`);
+        const checkoutId=payload.metadata?.checkout_id;
+        if(checkoutId && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(checkoutId)) {
+          await tx.execute(sql`update account_checkout_attempts set status='settled',invoice_id=${payload.id!}
+            where id=${checkoutId}::uuid and user_id=${userId}::uuid and (invoice_id is null or invoice_id=${payload.id!})`);
+        }
         const existing = await tx.select({ id: subscriptions.id })
             .from(subscriptions)
             .where(and(eq(subscriptions.provider, provider),
@@ -76,6 +82,14 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
             .limit(1);
         if (existing.length > 0) return true;
 
+        const [erased]=await tx.execute<{status:string}>(sql`select status from account_erasure_requests where user_id=${userId}::uuid and status<>'challenge' and reason is distinct from 'privileged_account'`);
+        if(erased && provider==="moyasar") {
+            await tx.execute(sql`insert into erased_account_invoices(provider,invoice_id,amount_cents,currency,plan_id,paid_at,needs_reconciliation)
+                values(${provider},${payload.id!},${terms.amount},'SAR',${plan.id},now(),true)
+                on conflict(provider,invoice_id) do nothing`);
+            return false;
+        }
+        if(erased) return false;
         await tx.execute(sql`select agd_expire_term(${userId}::uuid)`);
         // PostgreSQL clamps month-end dates (e.g. Jan 31 -> Feb 28) in UTC.
         const periodEnd = sql`((greatest(clock_timestamp(), (

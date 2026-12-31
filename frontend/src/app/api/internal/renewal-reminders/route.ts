@@ -22,7 +22,8 @@ export async function POST(req: Request) {
         try {
             // Recheck after claiming so a newer payment supersedes queued work.
             const [term] = await db.execute<{ user_id: string; provider: string; email: string; tier: string; current_period_end: string }>(sql`
-                select * from agd_subscription_notices where id = ${job.subscription_id} and days_before = ${job.days_before}`);
+                select * from agd_subscription_notices d where id = ${job.subscription_id} and days_before = ${job.days_before}
+                and not exists(select 1 from account_erasure_requests e where e.user_id=d.user_id and e.status<>'challenge' and e.reason is distinct from 'privileged_account')`);
             if (!term || (term.provider === "moyasar_test" && !sandboxAccount(term.user_id))) continue;
             const message = renewalMessage(term.tier, new Date(term.current_period_end), job.days_before);
             if (!await deliverEmail(term.email, message)) throw new Error("Delivery rejected");

@@ -7,5 +7,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!session?.user?.id) redirect("/login?callbackUrl=/super-admin");
   const principal = await getAdminPrincipal(session);
   if (!principal || principal.role !== "super_admin") redirect("/assistant");
-  return <>{children}</>;
+  return <><nav className="px-5 py-2 text-sm"><a className="underline" href="/super-admin/account-erasure">Account deletion review</a></nav>{children}</>;
 }
