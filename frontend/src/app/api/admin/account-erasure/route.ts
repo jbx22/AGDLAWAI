@@ -39,6 +39,11 @@ export async function POST(req:Request){
      if(closed.length!==1)return false;
    }else if(body.action==="hold"){
      await tx.execute(sql`update account_erasure_requests set status='review',reason='legal_hold',review_basis=${basis},review_at=${reviewAt!.toISOString()}::timestamptz where user_id=${id}::uuid`);
+     if(row.reason==="shared_handover"){
+       await tx.execute(sql`update user_profiles set account_status='deletion_pending',updated_at=now() where user_id=${id}::uuid`);
+       await tx.execute(sql`update users set auth_revoked_at=now() where id=${id}::uuid`);
+       await tx.execute(sql`delete from word_sessions where user_id=${id}::uuid`);
+     }
    }else if(body.action==="handover"){
      // Reopen only after the requester has explicitly agreed to temporary access for shared handover.
      if(row.status!=="review"||row.reason!=="shared_content"||row.role!=="user"||envRoleForEmail(row.email)||row.account_status!=="deletion_pending")return false;

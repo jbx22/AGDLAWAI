@@ -499,6 +499,13 @@ try {
     const superReviewer=await signIn(); await sql`update user_profiles set role='super_admin' where user_id=${superReviewer.user.id}`;
     const handover=await superReviewer.request("/api/admin/account-erasure",json("POST",{userId:sharedOwner.user.id, action:"handover",basis:"Synthetic requester consent and handover review",reviewAt:new Date(Date.now()+86400000).toISOString()}));
     assert.equal(handover.status,200);
+    await assert.rejects(()=>sql`insert into chats(user_id,title) values(${sharedOwner.user.id},'Handover must not create content')`,e=>e.code==="55000");
+    await assert.rejects(()=>sql`delete from projects where id=${sharedProject.id}`,e=>e.code==="55000");
+    await sql`update projects set shared_with='[]'::jsonb where id=${sharedProject.id}`;
+    await sql`update account_erasure_requests set review_at=now()-interval '1 minute' where user_id=${sharedOwner.user.id}`;
+    assert.equal((await worker()).status,200);
+    assert.equal((await sql`select account_status from user_profiles where user_id=${sharedOwner.user.id}`)[0].account_status,"deletion_pending");
+
     assert.equal((await sharedOwner.request("/api/projects")).status,401);
     assert.equal((await superReviewer.request("/api/admin/account-erasure",json("POST",{userId:sharedOwner.user.id,action:"retry"}))).status,400);
 

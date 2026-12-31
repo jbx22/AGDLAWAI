@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
     const attemptId = await db.transaction(async tx=>{
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + auth.userId}))`);
-        const [profile]=await tx.execute<{active:boolean}>(sql`select account_status='active' as active from user_profiles where user_id=${auth.userId}::uuid`);
+        const [profile]=await tx.execute<{active:boolean}>(sql`select account_status='active' and not exists(select 1 from account_erasure_requests r where r.user_id=user_profiles.user_id and r.status<>'challenge' and r.reason is distinct from 'privileged_account') as active from user_profiles where user_id=${auth.userId}::uuid`);
         if(!profile?.active) return null;
         const [attempt]=await tx.execute<{id:string}>(sql`insert into account_checkout_attempts(user_id) values(${auth.userId}::uuid) returning id`);
         return attempt.id;

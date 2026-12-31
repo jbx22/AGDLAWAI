@@ -30,13 +30,20 @@ CREATE TABLE erased_account_invoices (
 -- A request is the write fence; a completed request has no identity except an opaque random ID.
 -- Block late writes in owner-scoped tables, including text owner IDs without foreign keys.
 CREATE FUNCTION agd_erasure_fence() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE owner_id text;
+DECLARE owner_id text; pending_reason text;
 BEGIN
  owner_id := to_jsonb(NEW)->>TG_ARGV[0];
  IF owner_id IS NULL THEN RETURN NEW; END IF;
  IF owner_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
   PERFORM pg_advisory_xact_lock_shared(hashtext('agd-erasure:' || owner_id));
-  IF EXISTS (SELECT 1 FROM account_erasure_requests WHERE user_id=owner_id::uuid AND status <> 'challenge' AND coalesce(reason,'') NOT IN ('privileged_account','shared_handover')) THEN
+  SELECT coalesce(reason,'queued') INTO pending_reason FROM account_erasure_requests
+    WHERE user_id=owner_id::uuid AND status<>'challenge' AND reason IS DISTINCT FROM 'privileged_account';
+  IF pending_reason IS NOT NULL THEN
+   -- Handover permits removing existing collaborators only, not adding new content or members.
+   IF pending_reason='shared_handover' AND TG_OP='UPDATE' AND TG_TABLE_NAME IN ('projects','tabular_reviews') THEN
+    IF (to_jsonb(NEW)-'shared_with'-'updated_at')=(to_jsonb(OLD)-'shared_with'-'updated_at')
+       AND (to_jsonb(NEW)->'shared_with') <@ (to_jsonb(OLD)->'shared_with') THEN RETURN NEW; END IF;
+   END IF;
    RAISE EXCEPTION 'Account deletion is pending or complete' USING ERRCODE='55000';
   END IF;
  END IF;
@@ -64,3 +71,15 @@ CREATE INDEX account_checkout_attempts_owner_idx ON account_checkout_attempts(us
 
 --> statement-breakpoint
 ALTER TABLE users ADD COLUMN auth_revoked_at timestamptz;
+
+--> statement-breakpoint
+CREATE FUNCTION agd_handover_no_cascade() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF EXISTS(select 1 from account_erasure_requests where user_id::text=OLD.user_id and reason='shared_handover' and status='review') THEN
+  RAISE EXCEPTION 'Use reviewed handover instead of cascading deletion' USING ERRCODE='55000';
+ END IF;
+ RETURN OLD;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER agd_handover_no_cascade BEFORE DELETE ON projects FOR EACH ROW EXECUTE FUNCTION agd_handover_no_cascade();
+CREATE TRIGGER agd_handover_no_cascade BEFORE DELETE ON tabular_reviews FOR EACH ROW EXECUTE FUNCTION agd_handover_no_cascade();

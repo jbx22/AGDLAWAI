@@ -89,7 +89,7 @@ export async function uploadFile(
     return db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext(${"agd-erasure:" + owner}))`);
       const [record] = await tx.execute<{blocked:boolean}>(sql`select exists(
-        select 1 from account_erasure_requests where user_id=${owner}::uuid and status<>'challenge' and coalesce(reason,'') not in ('privileged_account','shared_handover')
+        select 1 from account_erasure_requests where user_id=${owner}::uuid and status<>'challenge' and reason is distinct from 'privileged_account'
       ) as blocked`);
       if(record?.blocked) throw new Error("Account deletion pending");
       await putFile(key,content,contentType);
