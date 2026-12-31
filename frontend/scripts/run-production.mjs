@@ -129,11 +129,26 @@ async function processReviewJobs() {
   finally { processing=false; }
 }
 const reviewScheduler=setInterval(()=>void processReviewJobs(),15000).unref();
+let erasing = false;
+async function eraseAccounts() {
+  if (erasing) return;
+  erasing = true;
+  try {
+    const response = await fetch("http://127.0.0.1:3000/api/internal/account-erasure", {
+      method: "POST", headers: { Authorization: "Bearer " + process.env.AGD_REVIEW_WORKER_SECRET },
+      signal: AbortSignal.timeout(280000),
+    });
+    if(!response.ok) console.warn("AGD account erasure worker unavailable",response.status);
+  } catch { console.warn("AGD account erasure worker interrupted"); }
+  finally { erasing=false; }
+}
+const erasureScheduler=setInterval(()=>void eraseAccounts(),60000).unref();
 const scheduler = setInterval(() => void deliverReminders(), 60000).unref();
 void deliverReminders();
 const web = spawn(process.execPath, ["server.js"], { env: process.env, stdio: "inherit" });
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => web.kill(signal));
 web.on("exit", async code => {
+  clearInterval(erasureScheduler);
   clearInterval(renewalScheduler);
   clearInterval(expiryScheduler);
   clearInterval(scheduler);

@@ -60,7 +60,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           token.google = true;
           token.googleSignedInAt = Date.now();
         }
-      } else if (token.google === true && typeof token.id === "string") {
+      } else if (typeof token.id === "string") {
         const [current] = await db.select({ email: users.email }).from(users)
           .innerJoin(userProfiles, eq(userProfiles.user_id, users.id))
           .where(and(eq(users.id, token.id), eq(userProfiles.account_status, "active"))).limit(1);

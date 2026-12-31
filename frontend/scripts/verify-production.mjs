@@ -22,7 +22,7 @@ async function check() {
         assert.equal(providers.google.callbackUrl, target + "/api/auth/callback/google");
     }
     console.log("Google sign-in provider", providers.google ? "configured" : "awaiting web client");
-    for (const path of ["/login", "/signup", "/en/login", "/en/signup"]) {
+    for (const path of ["/login", "/signup", "/en/login", "/en/signup", "/privacy", "/en/privacy", "/account-deletion", "/en/account-deletion"]) {
         assert.equal((await get(path)).status, 200, path);
     }
     const landing = await get("/");

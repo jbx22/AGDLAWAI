@@ -45,6 +45,7 @@ export async function PATCH(
         { status: 404 }
       );
     }
+    if (target.accountStatus === "deletion_pending") return NextResponse.json({detail:"Account deletion request awaiting privacy review"}, {status:409});
     if (actor.userId === userId) {
       return NextResponse.json(
         {
@@ -154,6 +155,7 @@ export async function DELETE(
         { status: 404 }
       );
     }
+    if (target.accountStatus === "deletion_pending") return NextResponse.json({detail:"Account deletion request awaiting privacy review"}, {status:409});
     if (actor.userId === userId) {
       return NextResponse.json(
         { detail: "Super admins cannot delete themselves" },

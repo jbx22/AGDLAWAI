@@ -86,6 +86,7 @@ const server = spawn(process.execPath,["--import","./scripts/fixtures/google-dis
     ...process.env,MOYASAR_SECRET_KEY:"fixture-only",NEXT_PUBLIC_APP_URL:origin,PORT:"3411",HOSTNAME:"127.0.0.1",AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString("hex"),
     AGD_VERIFIED_TRIAL_ENABLED:"true", AGD_SMTP_HOST:"", CONTACT_FROM_EMAIL:"verify@example.invalid",
     RESEND_API_KEY:"fixture-mail", RESEND_BASE_URL:"http://127.0.0.1:"+localModel.address().port,
+    AGD_DOCUMENT_STORAGE:"local",
     AGD_BACKGROUND_REVIEW_ENABLED:"true",AGD_REVIEW_WORKER_SECRET:workerSecret,
     AUTH_GOOGLE_ID:google.clientId,AUTH_GOOGLE_SECRET:google.clientSecret,AGD_TEST_GOOGLE_ORIGIN:google.origin,
     AGD_DRIVE_CLIENT_ID:"ci-public-client",AGD_DRIVE_PROJECT_NUMBER:"123",AGD_DRIVE_BROWSER_KEY:"ci-browser-key",
@@ -435,6 +436,57 @@ try {
     const [share] = await (await owner.request(customPath + "/shares")).json();
     assert.equal((await owner.request(customPath + "/shares/" + share.id, { method: "DELETE" })).status, 204);
     assert.equal((await other.request(customPath)).status, 404);
+    {
+    // Isolated synthetic privacy tests: no external mail, provider calls or production data.
+    for (const path of ["/privacy","/en/privacy","/account-deletion","/en/account-deletion"]) assert.equal((await fetch(origin+path)).status,200,path);
+    const erasing=await signIn("Explorer");
+    const unaffected=await signIn("Business");
+    const before=(await sql`select tier,message_credits_used,monthly_ai_limit from user_profiles where user_id=${unaffected.user.id}`)[0];
+    const [privateChat]=await sql`insert into chats(user_id,title) values(${erasing.user.id},'Synthetic deletion chat') returning id`;
+    await sql`insert into chat_messages(chat_id,role,content) values(${privateChat.id},'user','"Private fixture"'::jsonb)`;
+    const [privateProj]=await sql`insert into projects(user_id,name) values(${erasing.user.id},'Synthetic Private Project') returning id`;
+    const [privateDoc]=await sql`insert into documents(user_id,project_id,filename) values(${erasing.user.id},${privateProj.id},'Synthetic document.pdf') returning id`;
+    const key="documents/"+erasing.user.id+"/"+privateDoc.id+"/source.pdf";
+    await sql`insert into document_versions(document_id,storage_path) values(${privateDoc.id},${key})`;
+    const {mkdir,writeFile,stat}=await import("node:fs/promises");
+    const path=(await import("node:path")).join(".next/standalone/.data/uploads",key);
+    await mkdir((await import("node:path")).dirname(path),{recursive:true});
+    await writeFile(path,"synthetic");
+    assert.equal((await erasing.request("/api/user/account",{method:"DELETE"})).status,405);
+    assert.equal((await erasing.request("/api/user/account",json("POST",{action:"confirm",code:"000000",confirm:true,receipt:"x".repeat(43)}))).status,400);
+    const sentDeletion=await erasing.request("/api/user/account",json("POST",{action:"send"}));assert.equal(sentDeletion.status,200);
+    const {receipt}=await sentDeletion.json();assert.equal(receipt.length,43);
+    const realCode=deliveredCodes.get(erasing.email);assert.ok(realCode);
+    assert.equal((await unaffected.request("/api/user/account",json("POST",{action:"confirm",code:realCode,confirm:true,receipt}))).status,400);
+    assert.equal((await erasing.request("/api/user/account",json("POST",{action:"confirm",code:realCode,receipt,confirm:true}))).status,202);
+    assert.equal((await erasing.request("/api/projects")).status,401);
+    await assert.rejects(()=>sql`insert into chats(user_id,title) values(${erasing.user.id},'Late write')`,e=>e.code==="55000");
+    const [pending]=await sql`select account_status from user_profiles where user_id=${erasing.user.id}`;assert.equal(pending.account_status,"deletion_pending");
+    const status=async (r)=>await (await fetch(origin+"/api/user/account",{...json("POST",{action:"status",receipt:r}),headers:{"content-type":"application/json",origin}})).json();
+    assert.equal((await status(receipt)).status,"queued");
+    const worker=async()=>await fetch(origin+"/api/internal/account-erasure",{method:"POST",headers:{authorization:"Bearer "+workerSecret}});
+    assert.equal((await fetch(origin+"/api/internal/account-erasure",{method:"POST"})).status,404);
+    await sql`update account_erasure_requests set verified_at=now()-interval '31 minutes' where user_id=${erasing.user.id}`;
+    const finished=await worker();assert.equal(finished.status,200);assert.equal((await finished.json()).result,"complete");
+    assert.equal((await status(receipt)).status,"complete");
+    assert.equal((await sql`select * from users where id=${erasing.user.id}`).length,0);
+    assert.equal((await sql`select * from chats where id=${privateChat.id}`).length,0);
+    assert.equal((await sql`select * from documents where id=${privateDoc.id}`).length,0);
+    await assert.rejects(()=>stat(path),e=>e.code==="ENOENT");
+    assert.deepEqual((await sql`select tier,message_credits_used,monthly_ai_limit from user_profiles where user_id=${unaffected.user.id}`)[0],before);
+    assert.equal((await (await worker()).json()).result,"idle");
+    assert.equal((await erasing.request("/api/projects")).status,401);
+    const sharedOwner=await signIn();
+    const [sharedProject]=await sql`insert into projects(user_id,name,shared_with) values(${sharedOwner.user.id},'Shared fixture',${sql.json([unaffected.email])}) returning id`;
+    const sr=await sharedOwner.request("/api/user/account",json("POST",{action:"send"}));const srReceipt=(await sr.json()).receipt;
+    assert.equal((await sharedOwner.request("/api/user/account",json("POST",{action:"confirm",code:deliveredCodes.get(sharedOwner.email),receipt:srReceipt,confirm:true}))).status,202);
+    await sql`update account_erasure_requests set verified_at=now()-interval '31 minutes' where user_id=${sharedOwner.user.id}`;
+    assert.equal((await (await worker()).json()).result,"review");
+    assert.equal((await status(srReceipt)).status,"review");
+    assert.equal((await sql`select id from projects where id=${sharedProject.id}`).length,1);
+    assert.equal((await unaffected.request("/api/admin/account-erasure")).status,403);
+    console.log("Verified privacy flow, stale session denial, exact file erasure, replay, sharing review, and unaffected accounts.");
+    }
     console.log("All built-in assistant prompts and tabular schemas, persisted source IDs and shared permissions passed.");
     console.log("Passed sign-in, tenant isolation, clause revision, private key storage, quota accounting, Drive configuration, durable job controls and chat deletion.");
 } finally {

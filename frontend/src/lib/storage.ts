@@ -14,7 +14,10 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
+import { db } from "@/db";
+import { sql } from "drizzle-orm";
 import { getSignedUrl as awsGetSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 let cachedClient: S3Client | undefined;
@@ -81,6 +84,21 @@ export async function uploadFile(
   content: ArrayBuffer,
   contentType: string,
 ): Promise<void> {
+  const owner = /^(?:documents|generated|converted-pdfs)\/([0-9a-f-]{36})\//i.exec(key)?.[1];
+  if (owner) {
+    return db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext(${"agd-erasure:" + owner}))`);
+      const [record] = await tx.execute<{blocked:boolean}>(sql`select exists(
+        select 1 from account_erasure_requests where user_id=${owner}::uuid and status<>'challenge' and reason is distinct from 'privileged_account'
+      ) as blocked`);
+      if(record?.blocked) throw new Error("Account deletion pending");
+      await putFile(key,content,contentType);
+    });
+  }
+  return putFile(key,content,contentType);
+}
+
+async function putFile(key:string,content:ArrayBuffer,contentType:string):Promise<void> {
   assertStorageMode();
   if (!storageEnabled) {
     const { mkdir, writeFile } = await import("node:fs/promises");
@@ -251,4 +269,28 @@ function storageExtension(filename: string, fallback: string): string {
   if (lastDot < 0) return fallback;
   const ext = filename.slice(lastDot).toLowerCase();
   return /^\.[a-z0-9]{1,16}$/.test(ext) ? ext : fallback;
+}
+
+// Called only after the account is frozen and its exact UUID checked.
+export async function eraseUserStorage(userId:string):Promise<void> {
+  if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(userId))throw Error("Invalid owner");
+  assertStorageMode();
+  const prefixes=["documents/","generated/","converted-pdfs/"].map(p=>p+userId+"/");
+  for(const prefix of prefixes){
+    if(!storageEnabled) {
+      const {rm}=await import("node:fs/promises");
+      await rm(localStoragePath(prefix),{recursive:true,force:true});
+      continue;
+    }
+    const client=getClient();
+    // Re-list from the beginning; avoids cursor misses while deleting. Fail closed on malformed listing.
+    for(let i=0;i<10000;i++){
+      const page=await client.send(new ListObjectsV2Command({Bucket:BUCKET,Prefix:prefix,MaxKeys:1000}));
+      const keys=(page.Contents??[]).map(row=>row.Key);
+      if(keys.some(k=>!k?.startsWith(prefix)))throw Error("Unexpected storage prefix");
+      if(keys.length===0){if(page.IsTruncated)throw Error("Unexpected listing");break;}
+      for(const Key of keys)await client.send(new DeleteObjectCommand({Bucket:BUCKET,Key}));
+      if(i===9999)throw Error("Storage erasure incomplete");
+    }
+  }
 }

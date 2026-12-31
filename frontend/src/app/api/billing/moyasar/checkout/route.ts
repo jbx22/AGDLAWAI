@@ -1,6 +1,8 @@
 import { sandboxAccount } from "@/lib/billing/sandbox";
 import { NextRequest, NextResponse } from "next/server";
 import { optionalAuth } from "@/app/api/auth-helpers";
+import { db } from "@/db";
+import { sql } from "drizzle-orm";
 import { getBillingPlan } from "@/lib/billing/plans";
 
 const MOYASAR_INVOICES_URL = "https://api.moyasar.com/v1/invoices";
@@ -47,6 +49,14 @@ export async function POST(req: NextRequest) {
         login.searchParams.set("callbackUrl", subscription.pathname + subscription.search);
         return NextResponse.redirect(login, 303);
     }
+    const attemptId = await db.transaction(async tx=>{
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"moyasar:" + auth.userId}))`);
+        const [profile]=await tx.execute<{active:boolean}>(sql`select account_status='active' as active from user_profiles where user_id=${auth.userId}::uuid`);
+        if(!profile?.active) return null;
+        const [attempt]=await tx.execute<{id:string}>(sql`insert into account_checkout_attempts(user_id) values(${auth.userId}::uuid) returning id`);
+        return attempt.id;
+    });
+    if(!attemptId)return returnWith("account_unavailable");
     const description = locale === "en" ? plan.descriptionEn : plan.descriptionAr;
 
     const success = new URL("/api/billing/moyasar/callback", baseUrl);
@@ -70,6 +80,7 @@ export async function POST(req: NextRequest) {
                 tier: plan.tier,
                 user_id: auth.userId,
                 source: "agd-law-ai",
+                checkout_id: attemptId,
                 ...(sandboxAccount(auth.userId) ? { sandbox_activation: "yes" } : {}),
                 ...(plan.id === "founder_pro" ? { monthly_ai_limit: String(plan.monthlyAiRequests) } : {}),
             },
@@ -77,6 +88,7 @@ export async function POST(req: NextRequest) {
     }).catch(() => null);
     if (!response?.ok) return returnWith("moyasar_error");
     const invoice: MoyasarInvoice | null = await response.json().catch(() => null);
-    if (!invoice?.url) return returnWith("moyasar_error");
+    if (!invoice?.url || !invoice.id) return returnWith("moyasar_error");
+    await db.execute(sql`update account_checkout_attempts set invoice_id=${invoice.id} where id=${attemptId}::uuid`);
     return NextResponse.redirect(invoice.url, 303);
 }
