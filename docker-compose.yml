@@ -45,6 +45,7 @@ services:
       - "3000"
     volumes:
       - agd_documents:/var/lib/agd/documents
+      - /etc/agd-bank:/run/agd-bank:ro
     networks:
       - default
       - agd_private
