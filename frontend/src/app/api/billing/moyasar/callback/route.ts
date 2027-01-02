@@ -94,7 +94,7 @@ async function applyPaidSubscription(payload: MoyasarCallback | null): Promise<b
         // PostgreSQL clamps month-end dates (e.g. Jan 31 -> Feb 28) in UTC.
         const periodEnd = sql`((greatest(clock_timestamp(), (
             select current_period_end from agd_latest_terms
-            where user_id = ${userId}::uuid and provider = ${provider} and tier = ${plan.tier}
+            where user_id = ${userId}::uuid and (provider = ${provider} or (provider='alrajhi' and ${provider}='moyasar')) and tier = ${plan.tier}
         )) at time zone 'UTC') + interval '1 month') at time zone 'UTC'`;
         const updated = await tx.update(userProfiles)
             .set({

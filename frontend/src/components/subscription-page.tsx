@@ -1,5 +1,6 @@
 "use client";
 
+import { BankOrder } from "./bank-order";
 import { ExplorerActivation } from "@/components/explorer-activation";
 import { LogoutButton } from "@/components/logout-button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -192,7 +193,7 @@ const content = {
 };
 
 type Invoice = { reference: string | null; plan: string; amount: number; currency: string; date: string };
-type Billing = { previousPlan: string | null; sandbox: boolean; currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
+type Billing = { bank?:boolean; previousPlan: string | null; sandbox: boolean; currentPeriodEnd: string | null; status: string; invoices: Invoice[] };
 
 export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, locale, selectedPlan, payment }: {
   checkoutEnabled: boolean; testMode: boolean; trialEnabled: boolean; locale: "ar" | "en"; selectedPlan?: string; payment?: string;
@@ -248,7 +249,7 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
     <p className="text-sm leading-7">{ar ? "تغطي الباقات أدوات المنصة ومسودات الذكاء الاصطناعي. التجديد يدوي عند نهاية الفترة المدفوعة." : "Plans cover the software and AI-assisted drafts. Renew manually at the end of a paid term."}</p>
     {testMode && <p role="note" className="rounded-xl border bg-lilac p-4 text-sm font-bold">{ar ? "الدفع تجريبي. استخدم بيانات اختبار ميسر فقط. لن يُخصم أي مبلغ. تتغيّر الباقة لحسابات الاختبار المخصصة فقط." : "Test checkout. Use Moyasar test payment details only. No money is charged. Only designated test accounts can change plans."}</p>}
     {payment === "test_return" && <p role="status" className="rounded-xl border bg-secondary p-4">{ar ? "عدت من الدفع التجريبي. لم يُخصم أي مبلغ." : "You have returned from test checkout. No money was charged."}</p>}
-    {!checkoutEnabled && <p className="rounded-xl border bg-peach p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
+    {!checkoutEnabled && !billing?.bank && <p className="rounded-xl border bg-peach p-4 text-sm">{ar ? "للاستفسار عن اشتراك مدفوع أو فاتورة، تواصل مع فريق الفوترة. الدفع الإلكتروني غير متاح حالياً." : "For a paid subscription or an invoice, contact billing. Online checkout is currently unavailable."}</p>}
     {payment && messages[payment] && <p role="status" className="rounded-xl border bg-[#f4ecda] p-4">{messages[payment]}</p>}
     <ExplorerActivation english={!ar} enabled={trialEnabled} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -283,6 +284,7 @@ export function SubscriptionPage({ checkoutEnabled, testMode, trialEnabled, loca
         </article>;
       })}
     </div>
+    {isAuthenticated && billing?.bank && <BankOrder ar={ar} onPaid={()=>{void reloadProfile();setRefresh(x=>x+1)}}/>}
     {isAuthenticated && <section className="rounded-2xl border bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold">{billing?.sandbox ? (ar ? "فواتير الاختبار" : "Test invoices") : ar ? "أحدث الفواتير المدفوعة" : "Recent paid invoices"}</h2>

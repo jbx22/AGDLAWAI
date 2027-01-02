@@ -182,7 +182,7 @@ export async function GET() {
     // --- Building paying users list --------------------------------------
     const financials = {
       ...(principal.role === "super_admin" && !subError && allSubs ? {
-        activity: subs.filter(s => s.provider === "moyasar" && s.currency === "SAR" &&
+        activity: subs.filter(s => ["moyasar","alrajhi"].includes(s.provider) && s.currency === "SAR" &&
           s.provider_invoice_id && ["paid","pending","failed","refunded","expired","canceled"].includes(s.status))
           .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime())
           .slice(0,100).map(s=>({
