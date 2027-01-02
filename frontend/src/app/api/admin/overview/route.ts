@@ -187,7 +187,7 @@ export async function GET() {
           .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime())
           .slice(0,100).map(s=>({
             id:s.id, ref:s.provider_invoice_id, at:s.created_at, minor:s.amount_cents,
-            detail:s.plan_id, state:s.status==="paid"?"paid":s.status==="pending"?"pending":
+            detail:`${s.provider === "alrajhi" ? "Al Rajhi" : "Moyasar"} · ${s.plan_id}`, state:s.status==="paid"?"paid":s.status==="pending"?"pending":
               s.status==="failed"?"failed":s.status==="refunded"?"review":"closed"
           }))
       } : {}),
