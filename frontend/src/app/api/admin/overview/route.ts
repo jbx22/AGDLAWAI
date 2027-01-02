@@ -32,7 +32,7 @@ export async function GET() {
     const tiers = Object.entries(tierMap).map(([tier, count]) => ({ tier, count }));
 
     // --- Subscriptions / financials --------------------------------------
-    const { data: allSubs } = await serverQueries.from("subscriptions").select("*");
+    const { data: allSubs, error: subError } = await serverQueries.from("subscriptions").select("*");
     const subs = allSubs ?? [];
     const paidSubs = subs.filter((s) => s.status === "paid");
     const pendingSubs = subs.filter((s) => s.status === "pending");
@@ -181,6 +181,16 @@ export async function GET() {
 
     // --- Building paying users list --------------------------------------
     const financials = {
+      ...(principal.role === "super_admin" && !subError && allSubs ? {
+        activity: subs.filter(s => s.provider === "moyasar" && s.currency === "SAR" &&
+          s.provider_invoice_id && ["paid","pending","failed","refunded","expired","canceled"].includes(s.status))
+          .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime())
+          .slice(0,100).map(s=>({
+            id:s.id, ref:s.provider_invoice_id, at:s.created_at, minor:s.amount_cents,
+            detail:s.plan_id, state:s.status==="paid"?"paid":s.status==="pending"?"pending":
+              s.status==="failed"?"failed":s.status==="refunded"?"review":"closed"
+          }))
+      } : {}),
       paidSubscriptions: paidSubs.length,
       pendingSubscriptions: pendingSubs.length,
       activeSubscriptions: activeSubs.length,
@@ -214,7 +224,7 @@ export async function GET() {
       recentUsers,
       admins: adminsList,
       auditLogs: auditLogList,
-    });
+    }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (err) {
     const response = errorToResponse(err);
     if (response) return response;

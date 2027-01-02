@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentActivity, type ActivityRow } from "@/components/PaymentActivity";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -58,6 +59,7 @@ type AdminOverview = {
     >;
     tiers: { tier: string; count: number }[];
     financials: {
+        activity?: ActivityRow[];
         paidSubscriptions: number;
         pendingSubscriptions: number;
         activeSubscriptions: number;
@@ -1696,6 +1698,10 @@ export default function SuperAdminPage() {
                 {/* ===================== FINANCE TAB ===================== */}
                 {activeTab === "finance" && (
                     <div className="space-y-4">
+                        {isSuperAdmin && overview.financials.activity && (
+                            <PaymentActivity ar={false} outcomes rows={overview.financials.activity}
+                                scope="Latest 100 Moyasar subscription records by creation date · order amounts" />
+                        )}
                         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
                             <StatCard
                                 label="Total Revenue"
