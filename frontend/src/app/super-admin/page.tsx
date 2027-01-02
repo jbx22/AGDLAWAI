@@ -1700,7 +1700,7 @@ export default function SuperAdminPage() {
                     <div className="space-y-4">
                         {isSuperAdmin && overview.financials.activity && (
                             <PaymentActivity ar={false} outcomes rows={overview.financials.activity}
-                                scope="Latest 100 Moyasar subscription records by creation date · order amounts" />
+                                scope="Latest 100 Moyasar and Al Rajhi subscriptions by creation date · order amounts" />
                         )}
                         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
                             <StatCard
